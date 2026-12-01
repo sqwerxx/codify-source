@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark-theme">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Codify OS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        :root {
+            --ds-background-100: #000000;
+            --ds-background-200: #111111;
+            --ds-gray-100: #0a0a0a;
+            --ds-gray-200: #1c1c1c;
+            --ds-gray-300: #2e2e2e;
+            --ds-gray-400: #4a4a4a;
+            --ds-gray-500: #666666;
+            --ds-gray-600: #888888;
+            --ds-gray-900: #b0b0b0;
+            --ds-gray-1000: #ededed;
+            --ds-gray-alpha-100: rgba(255,255,255,0.05);
+            --ds-gray-alpha-400: rgba(255,255,255,0.1);
+            --ds-blue-700: #0070f3;
+            --ds-green-700: #36b37e;
+            --ds-red-700: #e5484d;
+            --ds-purple-700: #8b5cf6;
+            --ds-amber-700: #f59e0b;
+            --ds-shadow-border-small: 0 0 0 1px var(--ds-gray-alpha-400);
+            --ds-shadow-small: 0 1px 2px rgba(0,0,0,0.5);
+            --ds-shadow-menu: 0 0 0 1px var(--ds-gray-alpha-400), 0 4px 24px rgba(0,0,0,0.5);
+            --ds-focus-ring: 0 0 0 2px var(--ds-background-100), 0 0 0 4px var(--ds-blue-700);
+            --font-sans: 'Inter', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --geist-gap: 24px;
+            --geist-form-height: 32px;
+            --user-accent: var(--ds-gray-1000);
+            --user-bg-overlay: none;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background: var(--ds-background-100);
+            color: var(--ds-gray-1000);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            line-height: 1.5;
+            min-height: 100vh;
+            padding-bottom: 80px;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+        
+        body::after {
+            content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+            background: var(--user-bg-overlay); opacity: 0.15; mix-blend-mode: overlay;
+        }
+
+        .reveal-element { opacity: 0; transform: translateY(16px); transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+        .reveal-element.is-visible { opacity: 1; transform: translateY(0); }
+
+        header {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--ds-gray-alpha-400); height: 64px;
+            display: flex; align-items: center; justify-content: space-between; padding: 0 var(--geist-gap);
+        }
+        .logo { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; color: var(--user-accent); cursor: pointer; }
+
+        .view { display: none; max-width: 640px; margin: 0 auto; padding: var(--geist-gap); }
+        .view.active { display: block; }
+
+        .card {
+            background: var(--ds-background-100); border: 1px solid var(--ds-gray-alpha-400);
+            border-radius: 12px; overflow: hidden; transition: border-color 0.15s; margin-bottom: 24px; position: relative;
+        }
+        .card:hover { border-color: var(--ds-gray-500); }
+        .card-header { padding: 16px; display: flex; align-items: center; gap: 12px; }
+        .avatar { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ds-gray-alpha-400); object-fit: cover; background: var(--ds-gray-200); filter: grayscale(100%); transition: filter 0.3s; }
+        .avatar:hover { filter: grayscale(0%); }
+        .username { font-weight: 600; font-size: 14px; }
+        .post-info { font-size: 12px; color: var(--ds-gray-600); display: flex; gap: 6px; }
+        .type-badge { font-size: 11px; font-weight: 500; background: var(--ds-gray-alpha-100); padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--ds-gray-alpha-400); }
+        .card-body { padding: 0 16px 16px; }
+        
+        .code-preview {
+            background: var(--ds-background-200); border: 1px solid var(--ds-gray-alpha-400);
+            border-radius: 8px; padding: 16px; font-family: var(--font-mono); font-size: 13px;
+            line-height: 1.6; overflow-x: auto; white-space: pre; margin-top: 8px;
+        }
+        .question-text { font-size: 16px; font-weight: 500; line-height: 1.6; margin-bottom: 12px; letter-spacing: -0.01em; }
+        .tags { display: flex; gap: 8px; flex-wrap: wrap; }
+        .tag { font-size: 12px; color: var(--ds-blue-700); background: rgba(0,112,243,0.1); padding: 4px 10px; border-radius: 6px; font-weight: 500; }
+        .photo-wrapper { margin: 0 -16px; border-top: 1px solid var(--ds-gray-alpha-400); border-bottom: 1px solid var(--ds-gray-alpha-400); }
+        .photo-wrapper img { width: 100%; display: block; }
+        .photo-caption { padding-top: 12px; font-size: 14px; color: var(--ds-gray-900); }
+
+        .card-footer { padding: 12px 16px; border-top: 1px solid var(--ds-gray-alpha-400); display: flex; justify-content: space-between; align-items: center; }
+        .card-actions-left { display: flex; gap: 12px; }
+        .action { display: flex; align-items: center; gap: 6px; color: var(--ds-gray-600); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; background: none; padding: 4px 8px; border-radius: 6px; }
+        .action:hover { color: var(--ds-gray-1000); background: var(--ds-gray-alpha-100); }
+        .action i { font-size: 18px; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .action.liked { color: var(--ds-red-700); }
+        .action.liked i { animation: heartPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes heartPop { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
+
+        .menu-btn { background: none; border: none; color: var(--ds-gray-600); cursor: pointer; padding: 4px; border-radius: 4px; transition: all 0.15s; margin-left: auto; }
+        .menu-btn:hover { background: var(--ds-gray-alpha-100); color: var(--ds-gray-1000); }
+        .menu-btn i { font-size: 16px; }
+
+        .dropdown-menu {
+            position: absolute; right: 16px; top: 56px; z-index: 50;
+            background: var(--ds-background-200); border: 1px solid var(--ds-gray-alpha-400);
+            border-radius: 8px; box-shadow: var(--ds-shadow-menu);
+            min-width: 160px; padding: 4px; display: none;
+            animation: menuFade 0.15s ease-out;
+        }
+        .dropdown-menu.open { display: block; }
+        @keyframes menuFade { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+        .menu-item {
+            display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+            color: var(--ds-gray-1000); font-size: 13px; font-weight: 500;
+            cursor: pointer; border-radius: 4px; transition: background 0.1s; border: none; background: none; width: 100%; text-align: left;
+        }
+        .menu-item:hover { background: var(--ds-gray-alpha-100); }
+        .menu-item.danger { color: var(--ds-red-700); }
+        .menu-item.danger:hover { background: rgba(229, 72, 77, 0.1); }
+        .menu-item i { font-size: 16px; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px);
+            z-index: 200; display: flex; align-items: center; justify-content: center;
+            padding: 24px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+        }
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+        .modal {
+            background: var(--ds-background-200); border: 1px solid var(--ds-gray-alpha-400);
+            border-radius: 12px; width: 100%; max-width: 500px; max-height: 90vh;
+            display: flex; flex-direction: column; overflow: hidden;
+            transform: scale(0.95) translateY(10px); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: var(--ds-shadow-menu);
+        }
+        .modal-overlay.open .modal { transform: scale(1) translateY(0); }
+        .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--ds-gray-alpha-400); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-weight: 600; font-size: 16px; }
+        .modal-close { background: none; border: none; color: var(--ds-gray-600); cursor: pointer; padding: 4px; border-radius: 4px; }
+        .modal-close:hover { color: var(--ds-gray-1000); background: var(--ds-gray-alpha-100); }
+        .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 16px 20px; border-top: 1px solid var(--ds-gray-alpha-400); display: flex; justify-content: flex-end; gap: 8px; background: var(--ds-background-100); }
+
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--ds-gray-900); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .form-input, .form-textarea, .form-select {
+            width: 100%; height: var(--geist-form-height); padding: 0 12px;
+            background: var(--ds-background-100); color: var(--ds-gray-1000);
+            border: 1px solid var(--ds-gray-alpha-400); border-radius: 6px;
+            font-family: var(--font-sans); font-size: 14px;
+            transition: border-color 0.15s, box-shadow 0.15s; outline: none;
+        }
+        .form-textarea { height: auto; min-height: 80px; padding: 10px 12px; resize: vertical; font-family: var(--font-mono); }
+        .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--ds-blue-700); box-shadow: var(--ds-focus-ring); }
+
+        .btn {
+            height: var(--geist-form-height); padding: 0 16px; border-radius: 6px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            border: none; transition: all 0.15s;
+        }
+        .btn-primary { background: var(--user-accent); color: var(--ds-background-100); }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn-secondary { background: transparent; color: var(--ds-gray-1000); border: 1px solid var(--ds-gray-alpha-400); }
+        .btn-secondary:hover { border-color: var(--ds-gray-500); background: var(--ds-gray-alpha-100); }
+        .btn-danger { background: transparent; color: var(--ds-red-700); border: 1px solid rgba(229,72,77,0.3); }
+        .btn-danger:hover { background: rgba(229,72,77,0.1); }
+
+        .profile-header { text-align: center; padding: 40px 0 24px; position: relative; }
+        .profile-avatar-wrapper { position: relative; display: inline-block; margin-bottom: 16px; }
+        .profile-avatar { width: 96px; height: 96px; border-radius: 50%; border: 2px solid var(--ds-gray-alpha-400); object-fit: cover; filter: grayscale(100%); transition: filter 0.3s; }
+        .profile-avatar:hover { filter: grayscale(0%); }
+        .profile-name { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+        .profile-handle { color: var(--ds-gray-600); font-size: 14px; margin-bottom: 4px; }
+        .profile-job { color: var(--ds-gray-900); font-size: 14px; margin-bottom: 12px; font-weight: 500; }
+        .profile-bio { color: var(--ds-gray-900); max-width: 400px; margin: 0 auto 24px; line-height: 1.6; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--ds-gray-alpha-400); border: 1px solid var(--ds-gray-alpha-400); border-radius: 12px; overflow: hidden; margin-bottom: 32px; }
+        .stat-item { background: var(--ds-background-100); padding: 16px; text-align: center; }
+        .stat-value { font-size: 20px; font-weight: 700; display: block; }
+        .stat-label { font-size: 12px; color: var(--ds-gray-600); margin-top: 4px; }
+
+        .settings-section { margin-bottom: 32px; }
+        .section-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--ds-gray-alpha-400); display: flex; align-items: center; gap: 8px; }
+        .avatar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .avatar-option { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer; filter: grayscale(100%); transition: all 0.2s; object-fit: cover; }
+        .avatar-option:hover { filter: grayscale(0%); transform: scale(1.05); }
+        .avatar-option.selected { border-color: var(--user-accent); filter: grayscale(0%); }
+        .css-input { width: 100%; min-height: 120px; background: var(--ds-background-200); border: 1px solid var(--ds-gray-alpha-400); border-radius: 8px; padding: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--ds-gray-1000); resize: vertical; outline: none; }
+        .css-input:focus { border-color: var(--ds-blue-700); box-shadow: var(--ds-focus-ring); }
+        .color-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+        .color-swatch { width: 32px; height: 32px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform 0.15s; }
+        .color-swatch:hover { transform: scale(1.1); }
+        .color-swatch.selected { border-color: #fff; box-shadow: 0 0 0 2px var(--ds-background-100); }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+            background: rgba(0, 0, 0, 0.9); backdrop-filter: blur(12px);
+            border-top: 1px solid var(--ds-gray-alpha-400); padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+            display: flex; justify-content: space-around; align-items: center;
+        }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ds-gray-600); text-decoration: none; font-size: 10px; font-weight: 500; padding: 8px 16px; border-radius: 8px; transition: color 0.15s; cursor: pointer; }
+        .nav-item i { font-size: 24px; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .nav-item.active { color: var(--ds-gray-1000); }
+        .nav-item.active i { transform: scale(1.15); }
+        .code-fab {
+            width: 56px; height: 56px; border-radius: 16px; background: var(--user-accent); color: var(--ds-background-100);
+            display: flex; align-items: center; justify-content: center; border: none; cursor: pointer;
+            box-shadow: 0 4px 20px rgba(255,255,255,0.15); transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); margin-top: -28px;
+        }
+        .code-fab:hover { transform: scale(1.05) rotate(-5deg); box-shadow: 0 6px 30px rgba(255,255,255,0.25); }
+        .code-fab i { font-size: 28px; }
+
+        /* ==================== DEV MODE / INSPECTOR ==================== */
+        body.dev-mode-active { cursor: crosshair; }
+        body.dev-mode-active *:not(.inspector-sidebar *):not(.inspector-toolbar *) { cursor: crosshair !important; }
+        
+        .dev-highlight-overlay {
+            position: absolute; pointer-events: none; z-index: 9998;
+            background: rgba(0, 112, 243, 0.15);
+            border: 1px solid var(--ds-blue-700);
+            transition: all 0.08s ease-out;
+            display: none;
+        }
+        .dev-highlight-overlay.active { display: block; }
+        .dev-highlight-label {
+            position: absolute; top: -22px; left: 0;
+            background: var(--ds-blue-700); color: #fff;
+            font-family: var(--font-mono); font-size: 11px;
+            padding: 2px 6px; border-radius: 3px;
+            white-space: nowrap;
+        }
+        
+        .dev-selected-ring {
+            position: absolute; pointer-events: none; z-index: 9997;
+            border: 2px dashed var(--ds-amber-700);
+            display: none;
+        }
+        .dev-selected-ring.active { display: block; }
+
+        .inspector-toolbar {
+            position: fixed; top: 64px; left: 0; right: 0; z-index: 9999;
+            background: var(--ds-background-200);
+            border-bottom: 1px solid var(--ds-gray-alpha-400);
+            padding: 8px 16px;
+            display: flex; align-items: center; gap: 12px;
+            font-family: var(--font-mono); font-size: 12px;
+            transform: translateY(-100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .inspector-toolbar.active { transform: translateY(0); }
+        .inspector-toolbar .toolbar-title { color: var(--ds-amber-700); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+        .inspector-toolbar .toolbar-hint { color: var(--ds-gray-600); flex: 1; }
+        .inspector-toolbar button {
+            background: var(--ds-gray-alpha-100); color: var(--ds-gray-1000);
+            border: 1px solid var(--ds-gray-alpha-400); padding: 4px 10px;
+            border-radius: 4px; font-size: 12px; cursor: pointer; font-family: var(--font-mono);
+        }
+        .inspector-toolbar button:hover { background: var(--ds-gray-alpha-400); }
+        .inspector-toolbar button.primary { background: var(--ds-amber-700); color: #000; border-color: var(--ds-amber-700); font-weight: 600; }
+
+        .inspector-sidebar {
+            position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 100vw;
+            background: var(--ds-background-200); border-left: 1px solid var(--ds-gray-alpha-400);
+            z-index: 10000; display: flex; flex-direction: column;
+            transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: -4px 0 24px rgba(0,0,0,0.5);
+        }
+        .inspector-sidebar.open { transform: translateX(0); }
+        
+        .sidebar-header {
+            padding: 16px; border-bottom: 1px solid var(--ds-gray-alpha-400);
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--ds-background-100);
+        }
+        .sidebar-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; color: var(--ds-amber-700); }
+        .sidebar-title i { font-size: 18px; }
+        
+        .breadcrumbs {
+            padding: 12px 16px; background: var(--ds-background-100);
+            border-bottom: 1px solid var(--ds-gray-alpha-400);
+            font-family: var(--font-mono); font-size: 12px;
+            color: var(--ds-gray-900); overflow-x: auto; white-space: nowrap;
+        }
+        .breadcrumbs .bc-item { color: var(--ds-gray-600); }
+        .breadcrumbs .bc-item.current { color: var(--ds-amber-700); font-weight: 600; }
+        .breadcrumbs .bc-sep { color: var(--ds-gray-500); margin: 0 4px; }
+        
+        .selector-input {
+            margin: 12px 16px; padding: 8px 12px;
+            background: var(--ds-background-100); border: 1px solid var(--ds-gray-alpha-400);
+            border-radius: 6px; color: var(--ds-blue-700);
+            font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+            outline: none; width: calc(100% - 32px);
+        }
+        .selector-input:focus { border-color: var(--ds-blue-700); }
+        
+        .pseudo-tabs {
+            padding: 0 16px; display: flex; gap: 4px;
+            border-bottom: 1px solid var(--ds-gray-alpha-400);
+        }
+        .pseudo-tab {
+            padding: 8px 12px; font-size: 12px; font-family: var(--font-mono);
+            color: var(--ds-gray-600); cursor: pointer;
+            border-bottom: 2px solid transparent; transition: all 0.15s;
+        }
+        .pseudo-tab:hover { color: var(--ds-gray-1000); }
+        .pseudo-tab.active { color: var(--ds-amber-700); border-bottom-color: var(--ds-amber-700); }
+        
+        .properties-list { flex: 1; overflow-y: auto; padding: 12px 16px; }
+        .property-row {
+            display: grid; grid-template-columns: 1fr 1.2fr 24px;
+            gap: 6px; margin-bottom: 8px; align-items: center;
+        }
+        .property-row input {
+            background: var(--ds-background-100); border: 1px solid var(--ds-gray-alpha-400);
+            border-radius: 4px; padding: 6px 8px; color: var(--ds-gray-1000);
+            font-family: var(--font-mono); font-size: 12px; outline: none;
+        }
+        .property-row input:focus { border-color: var(--ds-blue-700); }
+        .property-row .prop-name { color: var(--ds-purple-700); }
+        .property-row .prop-value { color: var(--ds-green-700); }
+        .property-row .remove-prop {
+            background: none; border: none; color: var(--ds-gray-600);
+            cursor: pointer; padding: 4px; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .property-row .remove-prop:hover { color: var(--ds-red-700); background: var(--ds-gray-alpha-100); }
+        
+        .add-prop-btn {
+            margin: 12px 16px; padding: 8px;
+            background: var(--ds-gray-alpha-100); color: var(--ds-gray-1000);
+            border: 1px dashed var(--ds-gray-alpha-400); border-radius: 6px;
+            cursor: pointer; font-size: 12px; font-weight: 500;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            transition: all 0.15s;
+        }
+        .add-prop-btn:hover { background: var(--ds-gray-alpha-400); border-style: solid; }
+        
+        .sidebar-footer {
+            padding: 12px 16px; border-top: 1px solid var(--ds-gray-alpha-400);
+            background: var(--ds-background-100); display: flex; gap: 8px;
+        }
+        .sidebar-footer button { flex: 1; height: 36px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+        .sidebar-footer .save-btn { background: var(--ds-green-700); color: #fff; }
+        .sidebar-footer .save-btn:hover { filter: brightness(1.1); }
+        .sidebar-footer .discard-btn { background: var(--ds-gray-alpha-100); color: var(--ds-gray-1000); border: 1px solid var(--ds-gray-alpha-400); }
+        
+        .rules-panel { padding: 12px 16px; border-top: 1px solid var(--ds-gray-alpha-400); max-height: 200px; overflow-y: auto; }
+        .rules-panel-title { font-size: 11px; font-weight: 600; color: var(--ds-gray-600); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; display: flex; justify-content: space-between; }
+        .rule-chip {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 8px; background: var(--ds-background-100);
+            border: 1px solid var(--ds-gray-alpha-400); border-radius: 4px;
+            margin-bottom: 4px; font-family: var(--font-mono); font-size: 11px;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .rule-chip:hover { border-color: var(--ds-gray-500); background: var(--ds-gray-alpha-100); }
+        .rule-chip .rule-selector { color: var(--ds-blue-700); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rule-chip .rule-count { color: var(--ds-gray-600); margin: 0 6px; }
+        .rule-chip .rule-del { color: var(--ds-gray-600); padding: 2px; }
+        .rule-chip .rule-del:hover { color: var(--ds-red-700); }
+
+        .dev-toggle-btn {
+            position: fixed; bottom: 100px; right: 20px; z-index: 99;
+            width: 44px; height: 44px; border-radius: 50%;
+            background: var(--ds-gray-200); color: var(--ds-gray-900);
+            border: 1px solid var(--ds-gray-alpha-400);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s;
+            box-shadow: var(--ds-shadow-menu);
+        }
+        .dev-toggle-btn:hover { background: var(--ds-gray-300); color: var(--ds-amber-700); transform: scale(1.05); }
+        .dev-toggle-btn.active { background: var(--ds-amber-700); color: #000; border-color: var(--ds-amber-700); }
+        .dev-toggle-btn i { font-size: 20px; }
+
+        .toast {
+            position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: var(--ds-gray-1000); color: var(--ds-background-100);
+            padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px;
+            box-shadow: var(--ds-shadow-menu); z-index: 11000;
+            opacity: 0; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--ds-gray-600); }
+        .empty-state i { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+        .empty-state h3 { font-size: 16px; color: var(--ds-gray-900); margin-bottom: 8px; }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--ds-gray-400); border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <header class="reveal-element">
+        <div class="logo" onclick="switchView('feed')">Codify OS</div>
+        <i class="ph ph-bell" style="font-size: 20px; color: var(--ds-gray-900); cursor: pointer;"></i>
+    </header>
+
+    <!-- FEED VIEW -->
+    <main id="view-feed" class="view active">
+        <div id="feedContainer"></div>
+    </main>
+
+    <!-- PROFILE VIEW -->
+    <main id="view-profile" class="view">
+        <div class="profile-header reveal-element">
+            <div class="profile-avatar-wrapper">
+                <img id="profileAvatar" src="" class="profile-avatar" alt="">
+            </div>
+            <h1 class="profile-name" id="profileName"></h1>
+            <p class="profile-handle" id="profileHandle"></p>
+            <p class="profile-job" id="profileJob"></p>
+            <p class="profile-bio" id="profileBio"></p>
+            <button class="btn btn-secondary" onclick="openProfileEditor()" style="margin: 0 auto;">
+                <i class="ph ph-pencil-simple"></i> Edit Profile
+            </button>
+        </div>
+
+        <div class="stats-grid reveal-element">
+            <div class="stat-item"><span class="stat-value" id="statPosts">0</span><span class="stat-label">Posts</span></div>
+            <div class="stat-item"><span class="stat-value" id="statLikes">0</span><span class="stat-label">Likes</span></div>
+            <div class="stat-item"><span class="stat-value" id="statComments">0</span><span class="stat-label">Comments</span></div>
+        </div>
+
+        <div class="settings-section reveal-element">
+            <h2 class="section-title"><i class="ph ph-palette"></i> Appearance</h2>
+            <div class="form-group">
+                <label class="form-label">Accent Color</label>
+                <div class="color-picker" id="colorPicker">
+                    <div class="color-swatch" style="background:#ededed" data-color="#ededed"></div>
+                    <div class="color-swatch" style="background:#0070f3" data-color="#0070f3"></div>
+                    <div class="color-swatch" style="background:#36b37e" data-color="#36b37e"></div>
+                    <div class="color-swatch" style="background:#e5484d" data-color="#e5484d"></div>
+                    <div class="color-swatch" style="background:#8b5cf6" data-color="#8b5cf6"></div>
+                    <div class="color-swatch" style="background:#f59e0b" data-color="#f59e0b"></div>
+                    <div class="color-swatch" style="background:#ec4899" data-color="#ec4899"></div>
+                    <div class="color-swatch" style="background:#06b6d4" data-color="#06b6d4"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section reveal-element">
+            <h2 class="section-title"><i class="ph ph-smiley"></i> Avatar</h2>
+            <div class="avatar-grid" id="avatarGrid"></div>
+        </div>
+
+        <div class="settings-section reveal-element">
+            <h2 class="section-title"><i class="ph ph-code"></i> Custom CSS</h2>
+            <textarea class="css-input" id="customCssInput" placeholder="/* Example: .card { border-radius: 24px; } */"></textarea>
+            <button class="btn btn-secondary" style="margin-top:8px; width:100%;" onclick="applyCustomCSS()">Apply CSS</button>
+        </div>
+
+        <div class="settings-section reveal-element">
+            <h2 class="section-title"><i class="ph ph-wrench"></i> Developer Tools</h2>
+            <p style="color: var(--ds-gray-900); margin-bottom: 12px; font-size: 13px;">
+                Визуальный инспектор элементов. Кликай по любому элементу на странице и настраивай его CSS-свойства, включая :hover, :active и :focus — прямо в интерфейсе.
+            </p>
+            <button class="btn btn-primary" onclick="toggleDevMode()" style="width:100%;" id="devModeBtn">
+                <i class="ph ph-cursor-click"></i> Launch Inspector
+            </button>
+        </div>
+    </main>
+
+    <!-- PROFILE EDITOR MODAL -->
+    <div class="modal-overlay" id="profileModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title">Edit Profile</span>
+                <button class="modal-close" onclick="closeModal('profileModal')"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Display Name</label>
+                    <input type="text" class="form-input" id="editName" placeholder="Иван Кодер">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Username (@handle)</label>
+                    <input type="text" class="form-input" id="editUsername" placeholder="ivan_codes">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Job Title</label>
+                    <input type="text" class="form-input" id="editJob" placeholder="Junior Python Dev">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bio</label>
+                    <textarea class="form-textarea" id="editBio" placeholder="Расскажи о себе..." style="font-family:var(--font-sans)"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('profileModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveProfile()"><i class="ph ph-check"></i> Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- POST EDITOR MODAL -->
+    <div class="modal-overlay" id="postModal">
+        <div class="modal" style="max-width:600px;">
+            <div class="modal-header">
+                <span class="modal-title" id="postModalTitle">New Post</span>
+                <button class="modal-close" onclick="closeModal('postModal')"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Post Type</label>
+                    <select class="form-select" id="postType" onchange="updatePostForm()">
+                        <option value="code">Code Project</option>
+                        <option value="question">Question</option>
+                        <option value="photo">Photo</option>
+                    </select>
+                </div>
+                <div class="form-group" id="codeLangGroup">
+                    <label class="form-label">Language</label>
+                    <select class="form-select" id="postLang">
+                        <option value="Python">Python</option>
+                        <option value="JavaScript">JavaScript</option>
+                        <option value="CSS">CSS</option>
+                        <option value="HTML">HTML</option>
+                        <option value="Go">Go</option>
+                        <option value="Rust">Rust</option>
+                    </select>
+                </div>
+                <div class="form-group" id="postTitleGroup">
+                    <label class="form-label">Title / Question</label>
+                    <input type="text" class="form-input" id="postTitle" placeholder="Что ты сделал?">
+                </div>
+                <div class="form-group" id="postContentGroup">
+                    <label class="form-label" id="postContentLabel">Code</label>
+                    <textarea class="form-textarea" id="postContent" placeholder="# Write here..."></textarea>
+                </div>
+                <div class="form-group" id="postTagsGroup">
+                    <label class="form-label">Tags (comma separated)</label>
+                    <input type="text" class="form-input" id="postTags" placeholder="#python, #web">
+                </div>
+                <div class="form-group" id="photoUrlGroup" style="display:none;">
+                    <label class="form-label">Image URL</label>
+                    <input type="text" class="form-input" id="photoUrl" placeholder="https://...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('postModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="savePost()"><i class="ph ph-paper-plane-tilt"></i> Publish</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="deleteModal">
+        <div class="modal" style="max-width:400px;">
+            <div class="modal-header">
+                <span class="modal-title">Delete Post?</span>
+                <button class="modal-close" onclick="closeModal('deleteModal')"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <p style="color:var(--ds-gray-900);">Это действие нельзя отменить.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('deleteModal')">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmDelete()"><i class="ph ph-trash"></i> Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEV MODE: INSPECTOR TOOLBAR -->
+    <div class="inspector-toolbar" id="inspectorToolbar">
+        <div class="toolbar-title"><i class="ph-fill ph-wrench"></i> INSPECTOR</div>
+        <div class="toolbar-hint">Наведи на элемент → кликни для выбора</div>
+        <button onclick="exitDevMode()">Exit</button>
+    </div>
+
+    <!-- DEV MODE: HIGHLIGHT OVERLAYS -->
+    <div class="dev-highlight-overlay" id="devHighlight">
+        <div class="dev-highlight-label" id="devHighlightLabel"></div>
+    </div>
+    <div class="dev-selected-ring" id="devSelectedRing"></div>
+
+    <!-- DEV MODE: INSPECTOR SIDEBAR -->
+    <aside class="inspector-sidebar" id="inspectorSidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title"><i class="ph-fill ph-code"></i> Element Inspector</div>
+            <button class="modal-close" onclick="closeSidebar()"><i class="ph ph-x"></i></button>
+        </div>
+        
+        <div class="breadcrumbs" id="breadcrumbs">
+            <span class="bc-item">No element selected</span>
+        </div>
+        
+        <input type="text" class="selector-input" id="selectorInput" placeholder="CSS selector...">
+        
+        <div class="pseudo-tabs">
+            <div class="pseudo-tab active" data-pseudo="" onclick="switchPseudo(this, '')">normal</div>
+            <div class="pseudo-tab" data-pseudo=":hover" onclick="switchPseudo(this, ':hover')">:hover</div>
+            <div class="pseudo-tab" data-pseudo=":active" onclick="switchPseudo(this, ':active')">:active</div>
+            <div class="pseudo-tab" data-pseudo=":focus" onclick="switchPseudo(this, ':focus')">:focus</div>
+        </div>
+        
+        <div class="properties-list" id="propertiesList"></div>
+        
+        <button class="add-prop-btn" onclick="addPropertyRow()">
+            <i class="ph ph-plus"></i> Add property
+        </button>
+
+        <div class="rules-panel" id="rulesPanel">
+            <div class="rules-panel-title">
+                <span>📋 Saved Rules</span>
+                <button class="modal-close" onclick="clearAllRules()" title="Clear all" style="padding:2px;"><i class="ph ph-trash" style="font-size:12px;"></i></button>
+            </div>
+            <div id="rulesList"></div>
+        </div>
+        
+        <div class="sidebar-footer">
+            <button class="discard-btn" onclick="closeSidebar()">Close</button>
+            <button class="save-btn" onclick="saveCurrentRule()"><i class="ph ph-check"></i> Save Rule</button>
+        </div>
+    </aside>
+
+    <!-- DEV MODE TOGGLE (floating button) -->
+    <button class="dev-toggle-btn" id="devToggleFab" onclick="toggleDevMode()" title="Toggle Inspector">
+        <i class="ph ph-cursor-click"></i>
+    </button>
+
+    <nav class="bottom-nav reveal-element">
+        <div class="nav-item active" onclick="switchView('feed', this)">
+            <i class="ph-fill ph-house"></i><span>Feed</span>
+        </div>
+        <button class="code-fab" onclick="openPostEditor()">
+            <i class="ph-bold ph-code"></i>
+        </button>
+        <div class="nav-item" onclick="switchView('profile', this)">
+            <i class="ph ph-user"></i><span>Profile</span>
+        </div>
+    </nav>
+
+    <style id="user-custom-css"></style>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ============ DATA LAYER ============
+        const STORAGE = {
+            PROFILE: 'codify_profile',
+            POSTS: 'codify_posts',
+            SETTINGS: 'codify_settings',
+            DEV_RULES: 'codify_dev_rules'
+        };
+
+        const DEFAULT_PROFILE = {
+            name: 'Иван Кодер', username: 'ivan_codes',
+            job: 'Junior Python Dev',
+            bio: 'Учусь в технопарке, пилю проекты на Python и JS.',
+            avatar: 'https://api.dicebear.com/9.x/notionists/svg?seed=CurrentUser'
+        };
+
+        const DEFAULT_POSTS = [
+            { id: 'p1', type: 'code', author: 'alex_dev',
+              avatar: 'https://api.dicebear.com/9.x/notionists/svg?seed=Felix',
+              time: '2ч назад', lang: 'Python',
+              title: 'Парсер HN за 5 строк',
+              content: 'import requests\nprint("Hello Codify! 🚀")',
+              tags: ['python', 'parsing'], likes: 24, comments: 7, isMine: false },
+            { id: 'p2', type: 'question', author: 'kate_css',
+              avatar: 'https://api.dicebear.com/9.x/notionists/svg?seed=Maria',
+              time: '5ч назад',
+              title: 'Что лучше для новичка в 2026 — React или Svelte? 🤔',
+              tags: ['frontend', 'career', 'help'], likes: 42, comments: 18, isMine: false }
+        ];
+
+        let profile = JSON.parse(localStorage.getItem(STORAGE.PROFILE)) || DEFAULT_PROFILE;
+        let posts = JSON.parse(localStorage.getItem(STORAGE.POSTS)) || DEFAULT_POSTS;
+        let settings = JSON.parse(localStorage.getItem(STORAGE.SETTINGS)) || { accent: '#ededed', customCSS: '', avatar: DEFAULT_PROFILE.avatar };
+        let devRules = JSON.parse(localStorage.getItem(STORAGE.DEV_RULES)) || {};
+        // devRules structure: { "selector": { "": {prop:val}, ":hover": {prop:val} } }
+
+        let editingPostId = null, deletingPostId = null;
+        let selectedElement = null;
+        let currentSelector = '';
+        let currentPseudo = '';
+        let currentProperties = {}; // { prop: value }
+        let devModeActive = false;
+
+        // ============ AVATARS ============
+        const avatarSeeds = ['Felix','Maria','Dmitry','Alex','Kate','Ivan','Olga','Max','Anna','Boris','Lena','Pavel','Nina','Egor','Sveta','Tom','Jerry','Neo','Morpheus','Trinity'];
+
+        function renderAvatarGrid() {
+            const grid = document.getElementById('avatarGrid');
+            grid.innerHTML = '';
+            avatarSeeds.forEach(seed => {
+                const url = `https://api.dicebear.com/9.x/notionists/svg?seed=${seed}`;
+                const img = document.createElement('img');
+                img.src = url;
+                img.className = `avatar-option ${url === profile.avatar ? 'selected' : ''}`;
+                img.onclick = () => selectAvatar(url, img);
+                grid.appendChild(img);
+            });
+        }
+
+        function selectAvatar(url, el) {
+            profile.avatar = url; settings.avatar = url;
+            saveProfile(); saveSettings();
+            document.querySelectorAll('.avatar-option').forEach(a => a.classList.remove('selected'));
+            el.classList.add('selected');
+            document.getElementById('profileAvatar').src = url;
+            showToast('Avatar updated ✓'); renderFeed();
+        }
+
+        // ============ PROFILE ============
+        function renderProfile() {
+            document.getElementById('profileAvatar').src = profile.avatar;
+            document.getElementById('profileName').textContent = profile.name;
+            document.getElementById('profileHandle').textContent = '@' + profile.username;
+            document.getElementById('profileJob').textContent = profile.job;
+            document.getElementById('profileBio').textContent = profile.bio;
+            const myPosts = posts.filter(p => p.isMine);
+            document.getElementById('statPosts').textContent = myPosts.length;
+            document.getElementById('statLikes').textContent = myPosts.reduce((s, p) => s + (p.likes || 0), 0);
+            document.getElementById('statComments').textContent = myPosts.reduce((s, p) => s + (p.comments || 0), 0);
+        }
+
+        function openProfileEditor() {
+            document.getElementById('editName').value = profile.name;
+            document.getElementById('editUsername').value = profile.username;
+            document.getElementById('editJob').value = profile.job;
+            document.getElementById('editBio').value = profile.bio;
+            openModal('profileModal');
+        }
+
+        function saveProfile() {
+            profile.name = document.getElementById('editName')?.value.trim() || profile.name;
+            const newUsername = document.getElementById('editUsername')?.value.trim().replace('@', '');
+            if (newUsername) profile.username = newUsername;
+            profile.job = document.getElementById('editJob')?.value.trim() ?? profile.job;
+            profile.bio = document.getElementById('editBio')?.value.trim() ?? profile.bio;
+            localStorage.setItem(STORAGE.PROFILE, JSON.stringify(profile));
+            renderProfile(); renderFeed();
+            closeModal('profileModal');
+            showToast('Profile updated ✓');
+        }
+
+        function saveSettings() { localStorage.setItem(STORAGE.SETTINGS, JSON.stringify(settings)); }
+
+        // ============ FEED ============
+        function renderFeed() {
+            const container = document.getElementById('feedContainer');
+            if (posts.length === 0) {
+                container.innerHTML = `<div class="empty-state"><i class="ph ph-code"></i><h3>No posts yet</h3><p>Создай первый пост</p></div>`;
+                return;
+            }
+            container.innerHTML = posts.map(post => renderCard(post)).join('');
+            setTimeout(() => {
+                document.querySelectorAll('#view-feed .card').forEach((el, i) => {
+                    el.classList.add('reveal-element');
+                    setTimeout(() => el.classList.add('is-visible'), i * 80);
+                });
+            }, 50);
+        }
+
+        function renderCard(post) {
+            const isMine = post.isMine;
+            const menuBtn = isMine ? `<button class="menu-btn" onclick="toggleMenu(event, '${post.id}')"><i class="ph ph-dots-three-vertical"></i></button>` : '';
+            const dropdown = isMine ? `
+                <div class="dropdown-menu" id="menu-${post.id}">
+                    <button class="menu-item" onclick="editPost('${post.id}')"><i class="ph ph-pencil-simple"></i> Edit</button>
+                    <button class="menu-item danger" onclick="deletePost('${post.id}')"><i class="ph ph-trash"></i> Delete</button>
+                </div>` : '';
+
+            let content = '';
+            if (post.type === 'code') {
+                content = `<p style="margin-bottom: 12px; color: var(--ds-gray-900);">${escapeHtml(post.title)}</p>
+                    <div class="code-preview">${escapeHtml(post.content)}</div>`;
+            } else if (post.type === 'question') {
+                content = `<p class="question-text">${escapeHtml(post.title)}</p>
+                    ${post.tags ? `<div class="tags">${post.tags.map(t => `<span class="tag">#${t}</span>`).join('')}</div>` : ''}`;
+            } else if (post.type === 'photo') {
+                content = `<div class="photo-wrapper"><img src="${post.photoUrl}" alt=""></div>
+                    <p class="photo-caption">${escapeHtml(post.title)}</p>`;
+            }
+
+            return `
+                <article class="card" data-id="${post.id}">
+                    <div class="card-header">
+                        <img src="${post.avatar}" class="avatar" alt="">
+                        <div style="flex:1">
+                            <span class="username">${escapeHtml(post.author)}</span>
+                            <div class="post-info"><span>${post.time}</span><span class="type-badge">${post.type === 'code' ? post.lang : post.type}</span></div>
+                        </div>
+                        ${menuBtn}
+                    </div>
+                    <div class="card-body">${content}</div>
+                    <div class="card-footer">
+                        <div class="card-actions-left">
+                            <button class="action" onclick="toggleLike(this)"><i class="ph ph-heart"></i> ${post.likes || 0}</button>
+                            <button class="action"><i class="ph ph-chat-circle"></i> ${post.comments || 0}</button>
+                        </div>
+                    </div>
+                    ${dropdown}
+                </article>`;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        }
+
+        // ============ POSTS CRUD ============
+        function openPostEditor(postId = null) {
+            editingPostId = postId;
+            const title = document.getElementById('postModalTitle');
+            if (postId) {
+                const post = posts.find(p => p.id === postId);
+                if (!post) return;
+                title.textContent = 'Edit Post';
+                document.getElementById('postType').value = post.type;
+                document.getElementById('postLang').value = post.lang || 'Python';
+                document.getElementById('postTitle').value = post.title;
+                document.getElementById('postContent').value = post.content || '';
+                document.getElementById('postTags').value = (post.tags || []).join(', ');
+                document.getElementById('photoUrl').value = post.photoUrl || '';
+            } else {
+                title.textContent = 'New Post';
+                document.getElementById('postType').value = 'code';
+                document.getElementById('postTitle').value = '';
+                document.getElementById('postContent').value = '';
+                document.getElementById('postTags').value = '';
+                document.getElementById('photoUrl').value = '';
+            }
+            updatePostForm(); openModal('postModal');
+        }
+
+        function updatePostForm() {
+            const type = document.getElementById('postType').value;
+            document.getElementById('codeLangGroup').style.display = type === 'code' ? 'block' : 'none';
+            document.getElementById('photoUrlGroup').style.display = type === 'photo' ? 'block' : 'none';
+            document.getElementById('postContentLabel').textContent = type === 'code' ? 'Code' : 'Description';
+        }
+
+        function savePost() {
+            const type = document.getElementById('postType').value;
+            const data = {
+                id: editingPostId || 'p' + Date.now(), type,
+                author: profile.username, avatar: profile.avatar, time: 'just now',
+                title: document.getElementById('postTitle').value.trim(),
+                content: document.getElementById('postContent').value,
+                lang: document.getElementById('postLang').value,
+                tags: document.getElementById('postTags').value.split(',').map(t => t.trim().replace('#', '')).filter(Boolean),
+                photoUrl: document.getElementById('photoUrl').value.trim(),
+                likes: 0, comments: 0, isMine: true
+            };
+            if (!data.title) { showToast('Title required'); return; }
+            if (editingPostId) {
+                const idx = posts.findIndex(p => p.id === editingPostId);
+                if (idx !== -1) posts[idx] = { ...posts[idx], ...data };
+                showToast('Post updated ✓');
+            } else {
+                posts.unshift(data);
+                showToast('Post published ✓');
+            }
+            localStorage.setItem(STORAGE.POSTS, JSON.stringify(posts));
+            renderFeed(); renderProfile(); closeModal('postModal');
+        }
+
+        function editPost(id) { closeAllMenus(); openPostEditor(id); }
+        function deletePost(id) { closeAllMenus(); deletingPostId = id; openModal('deleteModal'); }
+        function confirmDelete() {
+            posts = posts.filter(p => p.id !== deletingPostId);
+            localStorage.setItem(STORAGE.POSTS, JSON.stringify(posts));
+            renderFeed(); renderProfile(); closeModal('deleteModal');
+            showToast('Post deleted ✓'); deletingPostId = null;
+        }
+
+        function toggleMenu(event, postId) {
+            event.stopPropagation();
+            const menu = document.getElementById('menu-' + postId);
+            const wasOpen = menu.classList.contains('open');
+            closeAllMenus();
+            if (!wasOpen) menu.classList.add('open');
+        }
+        function closeAllMenus() { document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open')); }
+        document.addEventListener('click', closeAllMenus);
+
+        function toggleLike(btn) {
+            btn.classList.toggle('liked');
+            const icon = btn.querySelector('i');
+            const countNode = btn.lastChild;
+            let count = parseInt(countNode.textContent.trim());
+            if (btn.classList.contains('liked')) { icon.className='ph-fill ph-heart'; countNode.textContent=' '+(count+1); }
+            else { icon.className='ph ph-heart'; countNode.textContent=' '+(count-1); }
+        }
+
+        // ============ MODALS ============
+        function openModal(id) { document.getElementById(id).classList.add('open'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+        document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+        // ============ VIEWS ============
+        function switchView(name, navEl) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            const target = document.getElementById(`view-${name}`);
+            if (target) target.classList.add('active');
+            if (navEl) {
+                document.querySelectorAll('.nav-item').forEach(n => { n.classList.remove('active'); n.querySelector('i').className = n.querySelector('i').className.replace('fill',''); });
+                navEl.classList.add('active'); navEl.querySelector('i').className = navEl.querySelector('i').className.replace('ph ','ph-fill ');
+            }
+            window.scrollTo({top:0, behavior:'smooth'});
+            if (name === 'profile') renderProfile();
+            if (name === 'feed') renderFeed();
+            setTimeout(() => {
+                document.querySelectorAll(`#view-${name} .reveal-element`).forEach((el,i) => {
+                    el.classList.remove('is-visible');
+                    setTimeout(() => el.classList.add('is-visible'), i * 100);
+                });
+            }, 50);
+        }
+
+        // ============ CUSTOMIZATION ============
+        document.querySelectorAll('.color-swatch').forEach(s => {
+            s.addEventListener('click', function() {
+                document.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('selected'));
+                this.classList.add('selected');
+                settings.accent = this.dataset.color;
+                saveSettings();
+                document.documentElement.style.setProperty('--user-accent', this.dataset.color);
+                showToast('Accent color updated ✓');
+            });
+        });
+
+        function applyCustomCSS() {
+            const css = document.getElementById('customCssInput').value;
+            document.getElementById('user-custom-css').textContent = css;
+            settings.customCSS = css;
+            saveSettings();
+            showToast('CSS applied ✓');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        // =================================================================
+        // ==================== DEV MODE / INSPECTOR ======================
+        // =================================================================
+        const highlight = document.getElementById('devHighlight');
+        const highlightLabel = document.getElementById('devHighlightLabel');
+        const selectedRing = document.getElementById('devSelectedRing');
+        const sidebar = document.getElementById('inspectorSidebar');
+        const toolbar = document.getElementById('inspectorToolbar');
+
+        function toggleDevMode() {
+            devModeActive = !devModeActive;
+            document.body.classList.toggle('dev-mode-active', devModeActive);
+            document.getElementById('inspectorToolbar').classList.toggle('active', devModeActive);
+            document.getElementById('devToggleFab').classList.toggle('active', devModeActive);
+            
+            if (devModeActive) {
+                showToast('Inspector: наведи на элемент и кликни');
+                document.addEventListener('mousemove', onHover);
+                document.addEventListener('click', onClickCapture, true);
+            } else {
+                exitDevMode();
+            }
+        }
+
+        function exitDevMode() {
+            devModeActive = false;
+            document.body.classList.remove('dev-mode-active');
+            toolbar.classList.remove('active');
+            document.getElementById('devToggleFab').classList.remove('active');
+            highlight.classList.remove('active');
+            if (!sidebar.classList.contains('open')) selectedRing.classList.remove('active');
+            document.removeEventListener('mousemove', onHover);
+            document.removeEventListener('click', onClickCapture, true);
+        }
+
+        function isInspectorElement(el) {
+            return el.closest('.inspector-sidebar, .inspector-toolbar, .dev-toggle-btn, .dev-highlight-overlay, .dev-selected-ring, .toast, .modal-overlay');
+        }
+
+        function onHover(e) {
+            const el = e.target;
+            if (isInspectorElement(el) || el === document.body || el === document.documentElement) {
+                highlight.classList.remove('active');
+                return;
+            }
+            const rect = el.getBoundingClientRect();
+            highlight.style.top = (rect.top + window.scrollY) + 'px';
+            highlight.style.left = (rect.left + window.scrollX) + 'px';
+            highlight.style.width = rect.width + 'px';
+            highlight.style.height = rect.height + 'px';
+            highlightLabel.textContent = buildSelector(el);
+            highlight.classList.add('active');
+        }
+
+        function onClickCapture(e) {
+            const el = e.target;
+            if (isInspectorElement(el)) return;
+            e.preventDefault(); e.stopPropagation();
+            
+            selectedElement = el;
+            currentSelector = buildSelector(el);
+            currentPseudo = '';
+            document.getElementById('selectorInput').value = currentSelector;
+            
+            // Show selected ring
+            const rect = el.getBoundingClientRect();
+            selectedRing.style.top = (rect.top + window.scrollY - 2) + 'px';
+            selectedRing.style.left = (rect.left + window.scrollX - 2) + 'px';
+            selectedRing.style.width = (rect.width + 4) + 'px';
+            selectedRing.style.height = (rect.height + 4) + 'px';
+            selectedRing.classList.add('active');
+            
+            updateBreadcrumbs(el);
+            loadCurrentProperties();
+            renderProperties();
+            renderRulesList();
+            sidebar.classList.add('open');
+            
+            // Reset pseudo tabs
+            document.querySelectorAll('.pseudo-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector('.pseudo-tab[data-pseudo=""]').classList.add('active');
+        }
+
+        function closeSidebar() {
+            sidebar.classList.remove('open');
+            selectedRing.classList.remove('active');
+            selectedElement = null;
+        }
+
+        // Generate a unique, stable CSS selector for an element
+        function buildSelector(el) {
+            if (el.id) return '#' + el.id;
+            
+            const path = [];
+            let curr = el;
+            while (curr && curr !== document.body && curr !== document.documentElement) {
+                let seg = curr.tagName.toLowerCase();
+                
+                // Prefer data-id, data-type, or specific classes
+                if (curr.dataset && curr.dataset.id) {
+                    seg += `[data-id="${curr.dataset.id}"]`;
+                    path.unshift(seg);
+                    break;
+                }
+                
+                // Use first meaningful class (skip utility ones)
+                if (curr.classList && curr.classList.length > 0) {
+                    const classes = Array.from(curr.classList).filter(c => !c.startsWith('is-') && !c.startsWith('reveal-'));
+                    if (classes.length > 0) {
+                        seg += '.' + classes.slice(0, 2).join('.');
+                    }
+                }
+                
+                // If ambiguous, add :nth-child
+                if (curr.parentElement) {
+                    const siblings = Array.from(curr.parentElement.children).filter(s => s.tagName === curr.tagName);
+                    if (siblings.length > 1) {
+                        const idx = siblings.indexOf(curr) + 1;
+                        seg += `:nth-child(${Array.from(curr.parentElement.children).indexOf(curr) + 1})`;
+                    }
+                }
+                
+                path.unshift(seg);
+                
+                // If we've built something specific enough, stop
+                try {
+                    const test = path.join(' > ');
+                    if (document.querySelectorAll(test).length === 1) break;
+                } catch(e) {}
+                
+                curr = curr.parentElement;
+                if (path.length > 4) break;
+            }
+            return path.join(' > ');
+        }
+
+        function updateBreadcrumbs(el) {
+            const bc = document.getElementById('breadcrumbs');
+            const parts = [];
+            let curr = el;
+            while (curr && curr !== document.body && parts.length < 5) {
+                let label = curr.tagName.toLowerCase();
+                if (curr.id) label += '#' + curr.id;
+                else if (curr.classList.length > 0) label += '.' + curr.classList[0];
+                parts.unshift(label);
+                curr = curr.parentElement;
+            }
+            bc.innerHTML = parts.map((p, i) => 
+                `<span class="bc-item ${i === parts.length - 1 ? 'current' : ''}">${p}</span>`
+            ).join('<span class="bc-sep">›</span>');
+        }
+
+        function switchPseudo(tab, pseudo) {
+            document.querySelectorAll('.pseudo-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentPseudo = pseudo;
+            loadCurrentProperties();
+            renderProperties();
+            
+            // Preview effect on selected element
+            if (selectedElement) {
+                if (pseudo === ':hover') selectedElement.classList.add('dev-preview-hover');
+                else if (pseudo === ':active') selectedElement.classList.add('dev-preview-active');
+                else if (pseudo === ':focus') selectedElement.classList.add('dev-preview-focus');
+                setTimeout(() => {
+                    selectedElement.classList.remove('dev-preview-hover', 'dev-preview-active', 'dev-preview-focus');
+                }, 800);
+            }
+        }
+
+        function loadCurrentProperties() {
+            const rule = devRules[currentSelector] || {};
+            currentProperties = { ...(rule[currentPseudo] || {}) };
+        }
+
+        function renderProperties() {
+            const list = document.getElementById('propertiesList');
+            list.innerHTML = '';
+            const entries = Object.entries(currentProperties);
+            if (entries.length === 0) {
+                list.innerHTML = `<div style="text-align:center; color:var(--ds-gray-600); padding:24px 0; font-size:12px; font-family:var(--font-mono);">No properties yet.<br>Click "Add property" to start.</div>`;
+                return;
+            }
+            entries.forEach(([prop, value], idx) => {
+                const row = document.createElement('div');
+                row.className = 'property-row';
+                row.innerHTML = `
+                    <input type="text" class="prop-name" value="${escapeHtml(prop)}" placeholder="property" 
+                           oninput="updateProperty(${idx}, 'name', this.value)">
+                    <input type="text" class="prop-value" value="${escapeHtml(value)}" placeholder="value"
+                           oninput="updateProperty(${idx}, 'value', this.value)">
+                    <button class="remove-prop" onclick="removeProperty(${idx})"><i class="ph ph-x"></i></button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function updateProperty(idx, field, value) {
+            const entries = Object.entries(currentProperties);
+            if (idx >= entries.length) return;
+            const [oldProp, oldValue] = entries[idx];
+            delete currentProperties[oldProp];
+            
+            if (field === 'name') {
+                currentProperties[value] = oldValue;
+            } else {
+                currentProperties[oldProp] = value;
+            }
+            livePreview();
+        }
+
+        function removeProperty(idx) {
+            const entries = Object.entries(currentProperties);
+            if (idx >= entries.length) return;
+            const [prop] = entries[idx];
+            delete currentProperties[prop];
+            renderProperties();
+            livePreview();
+        }
+
+        function addPropertyRow() {
+            currentProperties['property'] = 'value';
+            renderProperties();
+            // Focus the last input
+            setTimeout(() => {
+                const inputs = document.querySelectorAll('.property-row .prop-name');
+                if (inputs.length > 0) {
+                    const last = inputs[inputs.length - 1];
+                    last.focus(); last.select();
+                }
+            }, 50);
+        }
+
+        // Live preview: inject a temporary style
+        let previewStyleEl = null;
+        function livePreview() {
+            if (!previewStyleEl) {
+                previewStyleEl = document.createElement('style');
+                previewStyleEl.id = 'dev-live-preview';
+                document.head.appendChild(previewStyleEl);
+            }
+            if (Object.keys(currentProperties).length === 0 || !currentSelector) {
+                previewStyleEl.textContent = '';
+                return;
+            }
+            const decls = Object.entries(currentProperties)
+                .filter(([k, v]) => k && v && k !== 'property')
+                .map(([k, v]) => `${k}: ${v} !important`)
+                .join('; ');
+            const fullSelector = currentSelector + currentPseudo;
+            previewStyleEl.textContent = `${fullSelector} { ${decls} }`;
+        }
+
+        function saveCurrentRule() {
+            if (!currentSelector) { showToast('No element selected'); return; }
+            const cleanProps = {};
+            Object.entries(currentProperties).forEach(([k, v]) => {
+                if (k && v && k !== 'property' && k.trim()) cleanProps[k.trim()] = v.trim();
+            });
+            
+            if (Object.keys(cleanProps).length === 0) {
+                // Remove the rule for this pseudo
+                if (devRules[currentSelector]) {
+                    delete devRules[currentSelector][currentPseudo];
+                    if (Object.keys(devRules[currentSelector]).length === 0) delete devRules[currentSelector];
+                }
+            } else {
+                if (!devRules[currentSelector]) devRules[currentSelector] = {};
+                devRules[currentSelector][currentPseudo] = cleanProps;
+            }
+            
+            localStorage.setItem(STORAGE.DEV_RULES, JSON.stringify(devRules));
+            applyDevRules();
+            renderRulesList();
+            if (previewStyleEl) previewStyleEl.textContent = '';
+            showToast(`Rule saved: ${currentSelector}${currentPseudo}`);
+        }
+
+        function applyDevRules() {
+            let css = '';
+            Object.entries(devRules).forEach(([selector, pseudos]) => {
+                Object.entries(pseudos).forEach(([pseudo, props]) => {
+                    const decls = Object.entries(props).map(([k, v]) => `${k}: ${v}`).join('; ');
+                    css += `${selector}${pseudo} { ${decls} }\n`;
+                });
+            });
+            // Merge with user custom CSS
+            const userCSS = settings.customCSS || '';
+            document.getElementById('user-custom-css').textContent = css + '\n' + userCSS;
+        }
+
+        function renderRulesList() {
+            const list = document.getElementById('rulesList');
+            const entries = Object.entries(devRules);
+            if (entries.length === 0) {
+                list.innerHTML = `<div style="color:var(--ds-gray-600); font-size:11px; padding:4px;">No rules yet</div>`;
+                return;
+            }
+            list.innerHTML = entries.map(([sel, pseudos]) => {
+                const totalProps = Object.values(pseudos).reduce((s, p) => s + Object.keys(p).length, 0);
+                const pseudosStr = Object.keys(pseudos).map(p => p || 'normal').join(', ');
+                return `
+                    <div class="rule-chip" onclick="loadRule('${escapeHtml(sel).replace(/'/g, "\\'")}')">
+                        <span class="rule-selector">${escapeHtml(sel)}</span>
+                        <span class="rule-count">${totalProps} • ${pseudosStr}</span>
+                        <button class="rule-del" onclick="event.stopPropagation(); deleteRule('${escapeHtml(sel).replace(/'/g, "\\'")}')">
+                            <i class="ph ph-trash" style="font-size:12px;"></i>
+                        </button>
+                    </div>`;
+            }).join('');
+        }
+
+        function loadRule(selector) {
+            currentSelector = selector;
+            document.getElementById('selectorInput').value = selector;
+            currentPseudo = '';
+            // Find first available pseudo
+            const pseudos = Object.keys(devRules[selector] || {});
+            if (pseudos.length > 0) currentPseudo = pseudos[0];
+            
+            document.querySelectorAll('.pseudo-tab').forEach(t => {
+                t.classList.toggle('active', t.dataset.pseudo === currentPseudo);
+            });
+            
+            loadCurrentProperties();
+            renderProperties();
+        }
+
+        function deleteRule(selector) {
+            delete devRules[selector];
+            localStorage.setItem(STORAGE.DEV_RULES, JSON.stringify(devRules));
+            applyDevRules();
+            renderRulesList();
+            if (currentSelector === selector) {
+                currentProperties = {};
+                renderProperties();
+            }
+            showToast('Rule deleted');
+        }
+
+        function clearAllRules() {
+            if (!confirm('Delete all custom CSS rules?')) return;
+            devRules = {};
+            localStorage.setItem(STORAGE.DEV_RULES, JSON.stringify(devRules));
+            applyDevRules();
+            renderRulesList();
+            showToast('All rules cleared');
+        }
+
+        // Selector manual edit
+        document.getElementById('selectorInput').addEventListener('input', function() {
+            currentSelector = this.value;
+            loadCurrentProperties();
+            renderProperties();
+            livePreview();
+        });
+
+        // ============ INIT ============
+        function init() {
+            document.documentElement.style.setProperty('--user-accent', settings.accent);
+            document.getElementById('customCssInput').value = settings.customCSS || '';
+            document.querySelectorAll('.color-swatch').forEach(s => {
+                if (s.dataset.color === settings.accent) s.classList.add('selected');
+            });
+            
+            renderAvatarGrid();
+            renderProfile();
+            renderFeed();
+            applyDevRules();
+            renderRulesList();
+
+            const observer = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const els = Array.from(document.querySelectorAll('.reveal-element:not(.is-visible)'));
+                        els.sort((a,b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+                        els.forEach((el,i) => setTimeout(() => el.classList.add('is-visible'), i*80));
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.reveal-element').forEach(el => observer.observe(el));
+
+            // ESC to close
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') {
+                    if (sidebar.classList.contains('open')) closeSidebar();
+                    else if (devModeActive) exitDevMode();
+                }
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
