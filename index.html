@@ -3,63 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GramApp</title>
+  <title>Codify</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
   <link rel="stylesheet" href="style.css">
 </head>
-<!-- reCAPTCHA API -->
-<script src="https://www.google.com/recaptcha/api.js" async defer></script>
-
-<!-- Модалка авторизации -->
-<div class="auth-modal" id="auth-modal">
-  <div class="auth-container">
-    <button class="auth-close" id="auth-close">✕</button>
-    
-    <div class="auth-tabs">
-      <button class="auth-tab active" data-tab="signin">Вход</button>
-      <button class="auth-tab" data-tab="signup">Регистрация</button>
-    </div>
-
-    <!-- Форма входа -->
-    <form class="auth-form" id="signin-form">
-      <h2>Войти в GramApp</h2>
-      <div class="form-field">
-        <label>Email</label>
-        <input type="email" id="signin-email" placeholder="your@email.com" required>
-      </div>
-      <div class="form-field">
-        <label>Пароль</label>
-        <input type="password" id="signin-password" placeholder="••••••••" required>
-      </div>
-      <div class="g-recaptcha" data-sitekey="6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g"></div>
-      <button type="submit" class="auth-submit">Войти</button>
-      <div class="auth-error" id="signin-error"></div>
-    </form>
-
-    <!-- Форма регистрации -->
-      <form class="auth-form hidden" id="signup-form">
-      <h2>Создать аккаунт</h2>
-      <div class="form-field">
-        <label>Имя пользователя</label>
-        <input type="text" id="signup-username" placeholder="username" required minlength="3" maxlength="20">
-      </div>
-      <div class="form-field">
-        <label>Email</label>
-        <input type="email" id="signup-email" placeholder="your@email.com" required>
-      </div>
-      <div class="form-field">
-        <label>Пароль</label>
-        <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
-      </div>
-      <div class="g-recaptcha" data-sitekey="6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g"></div>
-      <button type="submit" class="auth-submit">Зарегистрироваться</button>
-      <div class="auth-error" id="signup-error"></div>
-      </form>
-    </div>
-  </div>
-
 <body>
   <div class="app">
     <nav class="sidebar">
@@ -92,11 +42,37 @@
         <button id="clear-search">✕</button>
       </div>
 
-      <div class="stories stagger" style="--i:1" id="stories-bar">
-        <img src="https://unsplash.com" data-user="anna_vogue" data-story="https://unsplash.com" alt="">
-        <img src="https://unsplash.com" data-user="alex_travel" data-story="https://unsplash.com" alt="">
-        <img src="https://unsplash.com" data-user="kate_art" data-story="https://unsplash.com" alt="">
+      <!-- Баннеры карусель -->
+      <div class="banners-carousel stagger" style="--i:0">
+        <div class="banners-track" id="banners-track">
+          <a href="/news/programming-everywhere" class="banner-card">
+            <div class="banner-content">
+              <h3>Программирование повсюду</h3>
+              <p>От биологии до гуманитарных наук — код открывает новые возможности</p>
+            </div>
+            <div class="banner-arrow">→</div>
+          </a>
+          <a href="/news/future-of-tech" class="banner-card">
+            <div class="banner-content">
+              <h3>Будущее за технологиями</h3>
+              <p>Освой программирование сегодня и измени своё завтра</p>
+            </div>
+            <div class="banner-arrow">→</div>
+          </a>
+          <a href="/news/code-for-everyone" class="banner-card">
+            <div class="banner-content">
+              <h3>Код для каждого</h3>
+              <p>Химики, биологи, лингвисты — программирование нужно всем!</p>
+            </div>
+            <div class="banner-arrow">→</div>
+          </a>
+        </div>
+        <button class="carousel-btn carousel-prev" id="carousel-prev">‹</button>
+        <button class="carousel-btn carousel-next" id="carousel-next">›</button>
+        <div class="carousel-dots" id="carousel-dots"></div>
       </div>
+
+      <div class="stories stagger" style="--i:1" id="stories-bar"></div>
 
       <section class="profile-view" id="profile-view" hidden>
         <div class="profile-header">
@@ -109,37 +85,6 @@
         </div>
         <div class="profile-grid" id="profile-grid"></div>
       </section>
-
-      <article class="post stagger" style="--i:2" data-author="alex_travel">
-        <header>
-          <div class="author-info">
-            <img src="https://unsplash.com" alt="">
-            <span>alex_travel</span>
-          </div>
-          <button class="more-btn">•••</button>
-        </header>
-        <div class="media-wrap">
-          <img src="https://unsplash.com" alt="">
-          <svg class="big-heart" width="76" height="76" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>
-        </div>
-        <div class="content">
-          <div class="actions">
-            <div class="actions-left">
-              <button class="like-btn"></button>
-              <button class="focus-comment-btn"></button>
-              <button class="share-btn"></button>
-            </div>
-            <button class="save-btn"></button>
-          </div>
-          <div class="likes-count"><span>142</span> отметок «Нравится»</div>
-          <p class="caption"><strong>alex_travel</strong> Утренний кофе и свежая пресса в Париже. <em class="serif">#aesthetic</em></p>
-          <div class="comments-list"></div>
-          <form class="comment-form">
-            <input type="text" placeholder="Добавить комментарий..." required>
-            <button type="submit">Опубл.</button>
-          </form>
-        </div>
-      </article>
     </main>
   </div>
 
@@ -169,13 +114,67 @@
     </div>
   </div>
 
+  <!-- Модалка авторизации -->
+  <div class="auth-modal" id="auth-modal">
+    <div class="auth-container">
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="signin">Вход</button>
+        <button class="auth-tab" data-tab="signup">Регистрация</button>
+      </div>
+
+      <form class="auth-form" id="signin-form">
+        <h2>Войти в GramApp</h2>
+        <div class="form-field">
+          <label>Email</label>
+          <input type="email" id="signin-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-field">
+          <label>Пароль</label>
+          <input type="password" id="signin-password" placeholder="••••••••" required>
+        </div>
+        <div class="g-recaptcha" data-sitekey="6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g"></div>
+        <button type="submit" class="auth-submit">Войти</button>
+        <div class="auth-error" id="signin-error"></div>
+      </form>
+
+      <form class="auth-form hidden" id="signup-form">
+        <h2>Создать аккаунт</h2>
+        <div class="form-field">
+          <label>Имя пользователя</label>
+          <input type="text" id="signup-username" placeholder="username" required minlength="3" maxlength="20">
+        </div>
+        <div class="form-field">
+          <label>Email</label>
+          <input type="email" id="signup-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-field">
+          <label>Пароль</label>
+          <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
+        </div>
+        <div class="g-recaptcha" data-sitekey="6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g"></div>
+        <button type="submit" class="auth-submit">Зарегистрироваться</button>
+        <div class="auth-error" id="signup-error"></div>
+      </form>
+
+      <form class="auth-form hidden" id="verify-form">
+        <h2>Подтвердите Email</h2>
+        <p style="color: var(--muted); font-size: 14px; margin-bottom: 16px;">
+          Мы отправили код на <strong id="verify-email"></strong>
+        </p>
+        <div class="form-field">
+          <label>Код подтверждения</label>
+          <input type="text" id="verify-code" placeholder="Введите код из письма" required>
+        </div>
+        <button type="submit" class="auth-submit">Подтвердить</button>
+        <div class="auth-error" id="verify-error"></div>
+        <button type="button" class="resend-btn" id="resend-btn">Отправить код повторно</button>
+      </form>
+    </div>
+  </div>
+
   <div class="toast" id="toast">Готово</div>
-
-  <!-- Supabase SDK -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script>
-
-<!-- основной скрипт -->
-<script src="script.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
