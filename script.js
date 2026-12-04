@@ -1,5 +1,4 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  // Проверяем, что Supabase подключен
   if (!window.supabaseClient) {
     console.error('❌ Supabase не инициализирован! Проверь supabase.js');
     return;
@@ -7,7 +6,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const supabase = window.supabaseClient;
 
-  // Встроенные SVG Bootstrap Icons
   const ICONS = {
     heart: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143q.09.083.176.171a3 3 0 0 1 .176-.17c1.26-1.032 3.064-1.734 4.625-1.821 1.522-.085 2.869.423 3.68 1.3 1.115 1.202 1.4 2.978.353 5.07-1.047 2.092-3.119 4.432-6.319 6.727z"/></svg>',
     heartFill: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>',
@@ -65,7 +63,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await loadUserData();
       document.getElementById('auth-modal')?.classList.remove('open');
     } else {
-      console.log('🔐 Пользователь не авторизован, показываем модалку');
+      console.log('🔐 Пользователь не авторизован');
       showAuthModal();
     }
   }
@@ -83,10 +81,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (usernameEl) usernameEl.textContent = profile.username;
     }
 
+    await loadSavedStatuses();
     await loadPosts();
     await loadStories();
     hydrateIcons();
     setupRealtimeSubscriptions();
+  }
+
+  // Загружаем какие посты сохранены у пользователя
+  let userSavedPosts = new Set();
+  async function loadSavedStatuses() {
+    const { data: saves } = await supabase
+      .from('saves')
+      .select('post_id')
+      .eq('user_id', currentUser.id);
+    
+    if (saves) {
+      userSavedPosts = new Set(saves.map(s => s.post_id));
+    }
   }
 
   function showAuthModal() {
@@ -106,24 +118,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       const target = tab.dataset.tab;
       const signinForm = document.getElementById('signin-form');
       const signupForm = document.getElementById('signup-form');
+      const verifyForm = document.getElementById('verify-form');
       
       if (signinForm) signinForm.classList.toggle('hidden', target !== 'signin');
       if (signupForm) signupForm.classList.toggle('hidden', target !== 'signup');
+      if (verifyForm) verifyForm.classList.add('hidden');
       
-      const signinError = document.getElementById('signin-error');
-      const signupError = document.getElementById('signup-error');
-      if (signinError) signinError.textContent = '';
-      if (signupError) signupError.textContent = '';
+      ['signin-error', 'signup-error', 'verify-error'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '';
+      });
     });
   });
-
-  // Закрытие модалки
-  const authCloseBtn = document.getElementById('auth-close');
-  if (authCloseBtn) {
-    authCloseBtn.addEventListener('click', () => {
-      if (currentUser) hideAuthModal();
-    });
-  }
 
   // Вход
   const signinForm = document.getElementById('signin-form');
@@ -143,41 +149,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       submitBtn.disabled = true;
+      submitBtn.textContent = 'Вход...';
       if (errorEl) errorEl.textContent = '';
 
       try {
-        const response = await fetch(`${supabase.supabaseUrl}/functions/v1/validate-captcha`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabase.supabaseKey}`
-          },
-          body: JSON.stringify({
-            action: 'signin',
-            email,
-            password,
-            captchaToken
-          })
-        });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
 
-        const result = await response.json();
-
-        if (!result.success) {
-          throw new Error(result.error || 'Ошибка входа');
-        }
-
-        await supabase.auth.setSession(result.session);
-        currentUser = result.user;
-
+        currentUser = data.user;
         hideAuthModal();
+        if (window.grecaptcha) grecaptcha.reset();
         showToast('Добро пожаловать!');
         await loadUserData();
-        
       } catch (error) {
         if (errorEl) errorEl.textContent = error.message;
         if (window.grecaptcha) grecaptcha.reset();
       } finally {
         submitBtn.disabled = false;
+        submitBtn.textContent = 'Войти';
       }
     });
   }
@@ -206,49 +195,121 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       submitBtn.disabled = true;
+      submitBtn.textContent = 'Регистрация...';
       if (errorEl) errorEl.textContent = '';
 
       try {
-        const response = await fetch(`${supabase.supabaseUrl}/functions/v1/validate-captcha`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabase.supabaseKey}`
-          },
-          body: JSON.stringify({
-            action: 'signup',
-            username,
-            email,
-            password,
-            captchaToken
-          })
-        });
-
-        const result = await response.json();
-
-        if (!result.success) {
-          throw new Error(result.error || 'Ошибка регистрации');
-        }
-
-        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signUp({
           email,
-          password
+          password,
+          options: { data: { username } }
         });
 
-        if (signInError) throw signInError;
+        if (error) throw error;
 
-        currentUser = signInData.user;
-        currentUser.username = username;
-
-        hideAuthModal();
-        showToast('Аккаунт создан!');
-        await loadUserData();
-        
+        if (data.user && !data.session) {
+          // Требуется подтверждение email
+          document.getElementById('verify-email').textContent = email;
+          document.getElementById('signup-form').classList.add('hidden');
+          document.getElementById('verify-form').classList.remove('hidden');
+          
+          // Сохраняем данные для подтверждения
+          window._pendingVerify = { email, password, username };
+          
+          if (window.grecaptcha) grecaptcha.reset();
+          showToast('Код подтверждения отправлен на email');
+        } else {
+          currentUser = data.user;
+          await createProfile(currentUser.id, username);
+          hideAuthModal();
+          if (window.grecaptcha) grecaptcha.reset();
+          showToast('Аккаунт создан!');
+          await loadUserData();
+        }
       } catch (error) {
         if (errorEl) errorEl.textContent = error.message;
         if (window.grecaptcha) grecaptcha.reset();
       } finally {
         submitBtn.disabled = false;
+        submitBtn.textContent = 'Зарегистрироваться';
+      }
+    });
+  }
+
+  async function createProfile(userId, username) {
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({ id: userId, username });
+    
+    if (error) console.error('Ошибка создания профиля:', error);
+  }
+
+  // Верификация email
+  const verifyForm = document.getElementById('verify-form');
+  if (verifyForm) {
+    verifyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = document.getElementById('verify-code').value.trim();
+      const errorEl = document.getElementById('verify-error');
+      const submitBtn = e.target.querySelector('.auth-submit');
+      const pending = window._pendingVerify;
+
+      if (!pending) {
+        if (errorEl) errorEl.textContent = 'Сессия истекла, начните заново';
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Проверка...';
+
+      try {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: pending.email,
+          token: code,
+          type: 'email'
+        });
+
+        if (error) throw error;
+
+        currentUser = data.user;
+        await createProfile(currentUser.id, pending.username);
+        delete window._pendingVerify;
+
+        hideAuthModal();
+        showToast('Email подтверждён!');
+        await loadUserData();
+      } catch (error) {
+        if (errorEl) errorEl.textContent = error.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Подтвердить';
+      }
+    });
+  }
+
+  // Повторная отправка кода
+  const resendBtn = document.getElementById('resend-btn');
+  if (resendBtn) {
+    resendBtn.addEventListener('click', async () => {
+      const pending = window._pendingVerify;
+      if (!pending) return;
+
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Отправляем...';
+
+      try {
+        const { error } = await supabase.auth.resend({
+          type: 'signup',
+          email: pending.email
+        });
+
+        if (error) throw error;
+        showToast('Код отправлен повторно');
+      } catch (error) {
+        showToast('Ошибка: ' + error.message);
+      } finally {
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Отправить код повторно';
       }
     });
   }
@@ -259,11 +320,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     logoutBtn.addEventListener('click', async () => {
       await supabase.auth.signOut();
       currentUser = null;
+      userSavedPosts.clear();
       showToast('Вы вышли из аккаунта');
       
       document.querySelectorAll('.post').forEach(p => p.remove());
       storiesBar.innerHTML = '';
-      
       showAuthModal();
     });
   }
@@ -276,8 +337,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       .from('posts')
       .select(`
         *,
+        profiles!posts_user_id_fkey (username),
         likes (user_id),
-        comments (*)
+        comments (*, profiles!comments_user_id_fkey (username))
       `)
       .order('created_at', { ascending: false });
 
@@ -294,18 +356,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderPost(post) {
     const likesCount = post.likes ? post.likes.length : 0;
-    const isLiked = post.likes && post.likes.some(like => like.user_id === currentUser.id);
+    const isLiked = post.likes && post.likes.some(like => like.user_id === currentUser?.id);
+    const isSaved = userSavedPosts.has(post.id);
+    const authorName = post.profiles?.username || post.user_id.substring(0, 8);
 
     const article = document.createElement('article');
     article.className = 'post tab-switch-anim';
     article.dataset.postId = post.id;
-    article.dataset.author = post.user_id;
+    article.dataset.author = authorName;
     
     article.innerHTML = `
       <header>
         <div class="author-info">
           <img src="https://unsplash.com" alt="">
-          <span>${post.user_id.substring(0, 8)}</span>
+          <span>${escapeHTML(authorName)}</span>
         </div>
         <button class="more-btn">•••</button>
       </header>
@@ -320,10 +384,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             <button class="focus-comment-btn"></button>
             <button class="share-btn"></button>
           </div>
-          <button class="save-btn"></button>
+          <button class="save-btn ${isSaved ? 'saved' : ''}"></button>
         </div>
         <div class="likes-count"><span>${likesCount}</span> отметок «Нравится»</div>
-        <p class="caption"><strong>${post.user_id.substring(0, 8)}</strong> ${escapeHTML(post.caption || '')}</p>
+        <p class="caption"><strong>${escapeHTML(authorName)}</strong> ${escapeHTML(post.caption || '')}</p>
         <div class="comments-list"></div>
         <form class="comment-form">
           <input type="text" placeholder="Добавить комментарий..." required>
@@ -334,17 +398,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     hydrateIcons(article);
     
-    if (isLiked) {
-      article.querySelector('.like-btn').innerHTML = ICONS.heartFill;
-    }
+    if (isLiked) article.querySelector('.like-btn').innerHTML = ICONS.heartFill;
+    if (isSaved) article.querySelector('.save-btn').innerHTML = ICONS.bookmarkFill;
 
     const commentsList = article.querySelector('.comments-list');
     if (post.comments) {
       post.comments.forEach(comment => {
+        const commentAuthor = comment.profiles?.username || comment.user_id.substring(0, 8);
         const commentEl = document.createElement('div');
         commentEl.className = 'comment-item';
         commentEl.dataset.commentId = comment.id;
-        commentEl.innerHTML = `<span><strong>${comment.user_id.substring(0, 8)}</strong> ${escapeHTML(comment.text)}</span>${comment.user_id === currentUser.id ? '<button class="del-comment">✕</button>' : ''}`;
+        commentEl.innerHTML = `<span><strong>${escapeHTML(commentAuthor)}</strong> ${escapeHTML(comment.text)}</span>${comment.user_id === currentUser?.id ? '<button class="del-comment">✕</button>' : ''}`;
         commentsList.appendChild(commentEl);
       });
     }
@@ -391,7 +455,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (payload.eventType === 'INSERT') {
             const { data: post } = await supabase
               .from('posts')
-              .select(`*, likes (user_id), comments (*)`)
+              .select(`*, profiles!posts_user_id_fkey (username), likes (user_id), comments (*)`)
               .eq('id', payload.new.id)
               .single();
             
@@ -430,7 +494,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       .channel('comments-channel')
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'comments' },
-        (payload) => {
+        async (payload) => {
           const postId = payload.new?.post_id || payload.old?.post_id;
           if (!postId) return;
 
@@ -440,11 +504,18 @@ document.addEventListener('DOMContentLoaded', async () => {
           const commentsList = postEl.querySelector('.comments-list');
 
           if (payload.eventType === 'INSERT') {
-            const comment = payload.new;
+            let commentAuthor = payload.new.user_id.substring(0, 8);
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('username')
+              .eq('id', payload.new.user_id)
+              .single();
+            if (profile) commentAuthor = profile.username;
+
             const commentEl = document.createElement('div');
             commentEl.className = 'comment-item';
-            commentEl.dataset.commentId = comment.id;
-            commentEl.innerHTML = `<span><strong>${comment.user_id.substring(0, 8)}</strong> ${escapeHTML(comment.text)}</span>${comment.user_id === currentUser.id ? '<button class="del-comment">✕</button>' : ''}`;
+            commentEl.dataset.commentId = payload.new.id;
+            commentEl.innerHTML = `<span><strong>${escapeHTML(commentAuthor)}</strong> ${escapeHTML(payload.new.text)}</span>${payload.new.user_id === currentUser?.id ? '<button class="del-comment">✕</button>' : ''}`;
             commentsList.appendChild(commentEl);
           } else if (payload.eventType === 'DELETE') {
             const commentEl = commentsList.querySelector(`[data-comment-id="${payload.old.id}"]`);
@@ -465,15 +536,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       link.classList.add('active');
 
-      if (oldActive && oldActive !== link) {
-        link.classList.add('tab-active-anim');
-        setTimeout(() => link.classList.remove('tab-active-anim'), 400);
-      }
-
       const tab = link.dataset.tab;
       const posts = Array.from(document.querySelectorAll('.post'));
 
-      const contentElements = [searchBar, storiesBar, profileView, ...posts].filter(el => !el.hidden);
+      const contentElements = [searchBar, storiesBar, profileView, document.querySelector('.banners-carousel'), ...posts].filter(el => el && !el.hidden);
       contentElements.forEach(el => {
         el.style.transition = 'opacity 0.2s ease-out';
         el.style.opacity = '0';
@@ -488,17 +554,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         searchBar.hidden = true;
         profileView.hidden = true;
         storiesBar.hidden = false;
+        const bannersCarousel = document.querySelector('.banners-carousel');
+        if (bannersCarousel) bannersCarousel.hidden = false;
         posts.forEach(p => (p.hidden = false));
 
         if (tab === 'search') {
           searchBar.hidden = false;
           searchInput.focus();
-          triggerTabAnimation([searchBar, storiesBar, ...posts]);
+          triggerTabAnimation([searchBar, bannersCarousel, storiesBar, ...posts].filter(Boolean));
         } else if (tab === 'saved') {
           storiesBar.hidden = true;
+          if (bannersCarousel) bannersCarousel.hidden = true;
           let count = 0;
           posts.forEach(p => {
-            const isSaved = p.querySelector('.save-btn').classList.contains('saved');
+            const isSaved = userSavedPosts.has(p.dataset.postId);
             p.hidden = !isSaved;
             if (isSaved) count++;
           });
@@ -506,6 +575,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           triggerTabAnimation(posts);
         } else if (tab === 'profile') {
           storiesBar.hidden = true;
+          if (bannersCarousel) bannersCarousel.hidden = true;
           posts.forEach(p => (p.hidden = true));
           profileGrid.innerHTML = '';
           document.querySelectorAll('.post .media-wrap img').forEach(img => {
@@ -516,7 +586,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           profileView.hidden = false;
           triggerTabAnimation([profileView]);
         } else {
-          triggerTabAnimation([storiesBar, ...posts]);
+          triggerTabAnimation([bannersCarousel, storiesBar, ...posts].filter(Boolean));
         }
       }, 150);
     });
@@ -546,30 +616,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   feed.addEventListener('click', async (e) => {
     const post = e.target.closest('.post');
     if (!post) return;
+    if (!currentUser) {
+      showAuthModal();
+      return;
+    }
 
     const postId = post.dataset.postId;
 
-    if (e.target.closest('.like-btn')) {
-      await toggleLike(postId, post);
-    }
-    
-    if (e.target.closest('.focus-comment-btn')) {
-      post.querySelector('.comment-form input').focus();
-    }
-    
+    if (e.target.closest('.like-btn')) await toggleLike(postId, post);
+    if (e.target.closest('.focus-comment-btn')) post.querySelector('.comment-form input').focus();
     if (e.target.closest('.share-btn')) {
       navigator.clipboard?.writeText(window.location.href);
       showToast('Ссылка скопирована');
     }
 
     const saveBtn = e.target.closest('.save-btn');
-    if (saveBtn) {
-      await toggleSave(postId, saveBtn);
-    }
+    if (saveBtn) await toggleSave(postId, saveBtn);
 
-    if (e.target.closest('.more-btn')) {
-      showToast(`Автор: ${post.dataset.author.substring(0, 8)}`);
-    }
+    if (e.target.closest('.more-btn')) showToast(`Автор: @${post.dataset.author}`);
     
     if (e.target.closest('.del-comment')) {
       const commentId = e.target.closest('.comment-item').dataset.commentId;
@@ -597,62 +661,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isLiked = btn.classList.contains('liked');
 
     if (isLiked) {
-      const { error } = await supabase
-        .from('likes')
-        .delete()
-        .eq('post_id', postId)
-        .eq('user_id', currentUser.id);
-
-      if (error) {
-        console.error('Ошибка удаления лайка:', error);
-        return;
-      }
-
+      const { error } = await supabase.from('likes').delete()
+        .eq('post_id', postId).eq('user_id', currentUser.id);
+      if (error) return;
       btn.classList.remove('liked');
       btn.innerHTML = ICONS.heart;
     } else {
-      const { error } = await supabase
-        .from('likes')
-        .insert({ post_id: postId, user_id: currentUser.id });
-
-      if (error) {
-        console.error('Ошибка добавления лайка:', error);
-        return;
-      }
-
+      const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: currentUser.id });
+      if (error) return;
       btn.classList.add('liked');
       btn.innerHTML = ICONS.heartFill;
     }
   }
 
   async function toggleSave(postId, saveBtn) {
-    const isSaved = saveBtn.classList.contains('saved');
+    const isSaved = userSavedPosts.has(postId);
 
     if (isSaved) {
-      const { error } = await supabase
-        .from('saves')
-        .delete()
-        .eq('post_id', postId)
-        .eq('user_id', currentUser.id);
-
-      if (error) {
-        console.error('Ошибка удаления из избранного:', error);
-        return;
-      }
-
+      const { error } = await supabase.from('saves').delete()
+        .eq('post_id', postId).eq('user_id', currentUser.id);
+      if (error) return;
+      userSavedPosts.delete(postId);
       saveBtn.classList.remove('saved');
       saveBtn.innerHTML = ICONS.bookmark;
       showToast('Удалено из избранного');
     } else {
-      const { error } = await supabase
-        .from('saves')
-        .insert({ post_id: postId, user_id: currentUser.id });
-
-      if (error) {
-        console.error('Ошибка добавления в избранное:', error);
-        return;
-      }
-
+      const { error } = await supabase.from('saves').insert({ post_id: postId, user_id: currentUser.id });
+      if (error) return;
+      userSavedPosts.add(postId);
       saveBtn.classList.add('saved');
       saveBtn.innerHTML = ICONS.bookmarkFill;
       showToast('Сохранено в избранное');
@@ -662,6 +698,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   feed.addEventListener('submit', async (e) => {
     if (!e.target.classList.contains('comment-form')) return;
     e.preventDefault();
+    if (!currentUser) {
+      showAuthModal();
+      return;
+    }
     
     const input = e.target.querySelector('input');
     const text = input.value.trim();
@@ -670,34 +710,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     const post = e.target.closest('.post');
     const postId = post.dataset.postId;
 
-    const { error } = await supabase
-      .from('comments')
-      .insert({ 
-        post_id: postId, 
-        user_id: currentUser.id, 
-        text: text 
-      });
+    const { error } = await supabase.from('comments').insert({ 
+      post_id: postId, user_id: currentUser.id, text 
+    });
 
     if (error) {
-      console.error('Ошибка добавления комментария:', error);
       showToast('Ошибка добавления комментария');
       return;
     }
-
     input.value = '';
   });
 
   async function deleteComment(commentId, commentEl) {
-    const { error } = await supabase
-      .from('comments')
-      .delete()
-      .eq('id', commentId);
-
-    if (error) {
-      console.error('Ошибка удаления комментария:', error);
-      return;
-    }
-
+    const { error } = await supabase.from('comments').delete().eq('id', commentId);
+    if (error) return;
     commentEl.remove();
   }
 
@@ -723,9 +749,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const closeModalBtn = document.getElementById('close-modal-btn');
   if (closeModalBtn) {
-    closeModalBtn.addEventListener('click', () => {
-      createModal.classList.remove('open');
-    });
+    closeModalBtn.addEventListener('click', () => createModal.classList.remove('open'));
   }
 
   if (imgUrlInput) {
@@ -748,16 +772,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const imgUrl = imgUrlInput.value.trim();
       const caption = document.getElementById('post-caption').value.trim();
 
-      const { error } = await supabase
-        .from('posts')
-        .insert({
-          user_id: currentUser.id,
-          image_url: imgUrl,
-          caption: caption
-        });
+      const { error } = await supabase.from('posts').insert({
+        user_id: currentUser.id,
+        image_url: imgUrl,
+        caption: caption
+      });
 
       if (error) {
-        console.error('Ошибка создания поста:', error);
         showToast('Ошибка создания поста');
         return;
       }
@@ -804,6 +825,84 @@ document.addEventListener('DOMContentLoaded', async () => {
   const closeStoryBtn = document.getElementById('close-story-btn');
   if (closeStoryBtn) closeStoryBtn.addEventListener('click', closeStory);
   storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
+
+  // ============================================
+  // КАРУСЕЛЬ БАННЕРОВ
+  // ============================================
+  const bannersTrack = document.getElementById('banners-track');
+  if (bannersTrack) {
+    const banners = bannersTrack.querySelectorAll('.banner-card');
+    const prevBtn = document.getElementById('carousel-prev');
+    const nextBtn = document.getElementById('carousel-next');
+    const dotsContainer = document.getElementById('carousel-dots');
+    let currentBanner = 0;
+    let autoplayInterval;
+
+    banners.forEach((_, idx) => {
+      const dot = document.createElement('div');
+      dot.className = 'carousel-dot' + (idx === 0 ? ' active' : '');
+      dot.addEventListener('click', () => {
+        goToBanner(idx);
+        resetAutoplay();
+      });
+      dotsContainer.appendChild(dot);
+    });
+
+    function updateDots() {
+      dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
+        dot.classList.toggle('active', idx === currentBanner);
+      });
+    }
+
+    function goToBanner(index) {
+      currentBanner = index;
+      const offset = -index * (banners[0].offsetWidth + 16);
+      bannersTrack.style.transform = `translateX(${offset}px)`;
+      updateDots();
+    }
+
+    function nextBanner() {
+      currentBanner = (currentBanner + 1) % banners.length;
+      goToBanner(currentBanner);
+    }
+
+    function prevBanner() {
+      currentBanner = (currentBanner - 1 + banners.length) % banners.length;
+      goToBanner(currentBanner);
+    }
+
+    prevBtn.addEventListener('click', () => { prevBanner(); resetAutoplay(); });
+    nextBtn.addEventListener('click', () => { nextBanner(); resetAutoplay(); });
+
+    function startAutoplay() {
+      autoplayInterval = setInterval(nextBanner, 5000);
+    }
+
+    function resetAutoplay() {
+      clearInterval(autoplayInterval);
+      startAutoplay();
+    }
+
+    startAutoplay();
+
+    let touchStartX = 0;
+    let touchEndX = 0;
+
+    bannersTrack.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    });
+
+    bannersTrack.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      handleSwipe();
+      resetAutoplay();
+    });
+
+    function handleSwipe() {
+      if (touchEndX < touchStartX - 50) nextBanner();
+      if (touchEndX > touchStartX + 50) prevBanner();
+    }
+  }
 
   function escapeHTML(str) {
     return str.replace(/[&<>'"]/g, tag => ({
