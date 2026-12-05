@@ -1,19 +1,18 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const splashScreen = document.getElementById('splash-screen');
-  const MIN_SPLASH_TIME = 1500; // Минимум 1.5с показа splash
-  const splashStart = Date.now();
+  const SPLASH_DURATION = 2000; // ровно 2 секунды
 
   function hideSplash() {
-    const elapsed = Date.now() - splashStart;
-    const remaining = Math.max(0, MIN_SPLASH_TIME - elapsed);
-    setTimeout(() => {
-      splashScreen.classList.add('hide');
-      setTimeout(() => splashScreen.remove(), 700);
-    }, remaining);
+    splashScreen.classList.add('hide');
+    setTimeout(() => splashScreen.remove(), 500);
   }
+
+  // Автоматически скроем splash через 2 секунды
+  const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
   if (!window.supabaseClient) {
     console.error('❌ Supabase не инициализирован!');
+    clearTimeout(splashTimeout);
     hideSplash();
     return;
   }
@@ -21,7 +20,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const supabase = window.supabaseClient;
 
   // ============================================
-  // LOADER (видео 10% от контейнера)
+  // LOADER
   // ============================================
   function showLoader(container) {
     if (!container || container.querySelector('.loader-video')) return;
@@ -511,7 +510,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tab = link.dataset.tab;
       const posts = Array.from(document.querySelectorAll('.post'));
-      const contentElements = [searchBar, storiesBar, profileView, document.querySelector('.banners-carousel'), ...posts].filter(el => el && !el.hidden);
+      const bannersCarousel = document.querySelector('.banners-carousel');
+      const contentElements = [searchBar, storiesBar, profileView, bannersCarousel, ...posts].filter(el => el && !el.hidden);
       
       contentElements.forEach(el => {
         el.style.transition = 'opacity 0.2s ease-out';
@@ -527,7 +527,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         searchBar.hidden = true;
         profileView.hidden = true;
         storiesBar.hidden = false;
-        const bannersCarousel = document.querySelector('.banners-carousel');
         if (bannersCarousel) bannersCarousel.hidden = false;
         posts.forEach(p => (p.hidden = false));
 
@@ -805,20 +804,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
 
   // ============================================
-  // КАРУСЕЛЬ БАННЕРОВ
+  // КАРУСЕЛЬ БАННЕРОВ (ИСПРАВЛЕННАЯ)
   // ============================================
   const bannersTrack = document.getElementById('banners-track');
   if (bannersTrack) {
-    const banners = bannersTrack.querySelectorAll('.banner-card');
+    const bannerCards = bannersTrack.querySelectorAll('.banner-card');
     const prevBtn = document.getElementById('carousel-prev');
     const nextBtn = document.getElementById('carousel-next');
     const dotsContainer = document.getElementById('carousel-dots');
     let currentBanner = 0;
     let autoplayInterval;
 
-    banners.forEach((_, idx) => {
-      const dot = document.createElement('div');
+    // Создаём точки
+    bannerCards.forEach((_, idx) => {
+      const dot = document.createElement('button');
       dot.className = 'carousel-dot' + (idx === 0 ? ' active' : '');
+      dot.setAttribute('aria-label', `Перейти к баннеру ${idx + 1}`);
       dot.addEventListener('click', () => {
         goToBanner(idx);
         resetAutoplay();
@@ -826,27 +827,38 @@ document.addEventListener('DOMContentLoaded', async () => {
       dotsContainer.appendChild(dot);
     });
 
-    function updateDots() {
+    function updateUI() {
+      // Обновляем точки
       dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
         dot.classList.toggle('active', idx === currentBanner);
       });
+      // Обновляем кнопки
+      prevBtn.disabled = currentBanner === 0;
+      nextBtn.disabled = currentBanner === bannerCards.length - 1;
     }
 
     function goToBanner(index) {
+      if (index < 0 || index >= bannerCards.length) return;
       currentBanner = index;
-      const offset = -index * (banners[0].offsetWidth + 16);
-      bannersTrack.style.transform = `translateX(${offset}px)`;
-      updateDots();
+      // Правильный сдвиг: 100% * индекс (каждый баннер = 100% ширины viewport)
+      bannersTrack.style.transform = `translateX(-${currentBanner * 100}%)`;
+      updateUI();
     }
 
     function nextBanner() {
-      currentBanner = (currentBanner + 1) % banners.length;
-      goToBanner(currentBanner);
+      if (currentBanner < bannerCards.length - 1) {
+        goToBanner(currentBanner + 1);
+      } else {
+        goToBanner(0); // Зацикливание
+      }
     }
 
     function prevBanner() {
-      currentBanner = (currentBanner - 1 + banners.length) % banners.length;
-      goToBanner(currentBanner);
+      if (currentBanner > 0) {
+        goToBanner(currentBanner - 1);
+      } else {
+        goToBanner(bannerCards.length - 1);
+      }
     }
 
     prevBtn.addEventListener('click', () => { prevBanner(); resetAutoplay(); });
@@ -861,25 +873,36 @@ document.addEventListener('DOMContentLoaded', async () => {
       startAutoplay();
     }
 
-    startAutoplay();
-
+    // Свайпы
     let touchStartX = 0;
     let touchEndX = 0;
 
     bannersTrack.addEventListener('touchstart', (e) => {
       touchStartX = e.changedTouches[0].screenX;
-    });
+    }, { passive: true });
 
     bannersTrack.addEventListener('touchend', (e) => {
       touchEndX = e.changedTouches[0].screenX;
       handleSwipe();
       resetAutoplay();
-    });
+    }, { passive: true });
 
     function handleSwipe() {
-      if (touchEndX < touchStartX - 50) nextBanner();
-      if (touchEndX > touchStartX + 50) prevBanner();
+      const diff = touchStartX - touchEndX;
+      if (Math.abs(diff) < 50) return;
+      if (diff > 0) nextBanner();
+      else prevBanner();
     }
+
+    // Клавиатура
+    document.addEventListener('keydown', (e) => {
+      if (!bannersTrack.offsetParent) return; // Скрыт
+      if (e.key === 'ArrowLeft') { prevBanner(); resetAutoplay(); }
+      if (e.key === 'ArrowRight') { nextBanner(); resetAutoplay(); }
+    });
+
+    updateUI();
+    startAutoplay();
   }
 
   // ============================================
@@ -889,7 +912,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     await initAuth();
   } catch (err) {
     console.error('Ошибка инициализации:', err);
-  } finally {
-    hideSplash();
   }
 });
