@@ -6,7 +6,7 @@
   <title>GramApp</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit" async defer></script>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -49,31 +49,21 @@
 
       <!-- Баннеры карусель -->
       <div class="banners-carousel stagger" style="--i:0">
-        <div class="banners-track" id="banners-track">
-          <a href="/news/programming-everywhere" class="banner-card">
-            <div class="banner-content">
-              <h3>Программирование повсюду</h3>
-              <p>От биологии до гуманитарных наук — код открывает новые возможности</p>
-            </div>
-            <div class="banner-arrow">→</div>
-          </a>
-          <a href="/news/future-of-tech" class="banner-card">
-            <div class="banner-content">
-              <h3>Будущее за технологиями</h3>
-              <p>Освой программирование сегодня и измени своё завтра</p>
-            </div>
-            <div class="banner-arrow">→</div>
-          </a>
-          <a href="/news/code-for-everyone" class="banner-card">
-            <div class="banner-content">
-              <h3>Код для каждого</h3>
-              <p>Химики, биологи, лингвисты — программирование нужно всем!</p>
-            </div>
-            <div class="banner-arrow">→</div>
-          </a>
+        <div class="banners-viewport" id="banners-viewport">
+          <div class="banners-track" id="banners-track">
+            <a href="/banners/1.html" class="banner-card">
+              <img src="banner_1.png" alt="Баннер 1">
+            </a>
+            <a href="/banners/2.html" class="banner-card">
+              <img src="banner_2.png" alt="Баннер 2">
+            </a>
+            <a href="/banners/3.html" class="banner-card">
+              <img src="banner_3.png" alt="Баннер 3">
+            </a>
+          </div>
         </div>
-        <button class="carousel-btn carousel-prev" id="carousel-prev">‹</button>
-        <button class="carousel-btn carousel-next" id="carousel-next">›</button>
+        <button class="carousel-btn carousel-prev" id="carousel-prev" aria-label="Предыдущий">‹</button>
+        <button class="carousel-btn carousel-next" id="carousel-next" aria-label="Следующий">›</button>
         <div class="carousel-dots" id="carousel-dots"></div>
       </div>
 
@@ -83,7 +73,7 @@
         <div class="profile-header">
           <img src="https://unsplash.com" alt="">
           <div>
-            <h2 class="serif" id="profile-username">my_profile</h2>
+            <h2 id="profile-username">my_profile</h2>
             <p>Editorial & Tech Aesthetic • Minsk</p>
             <button class="logout-btn" id="logout-btn">Выйти</button>
           </div>
@@ -95,7 +85,7 @@
 
   <div class="fullscreen-create" id="create-modal">
     <div class="create-top">
-      <span class="serif">Новая публикация</span>
+      <span>Новая публикация</span>
       <button type="button" id="close-modal-btn">✕ Закрыть</button>
     </div>
     <form class="create-body" id="create-post-form">
