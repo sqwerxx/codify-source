@@ -11,6 +11,11 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- SPLASH-ЭКРАН -->
+  <div class="splash-screen" id="splash-screen">
+    <video src="on_launch_anim.mp4" autoplay muted playsinline loop></video>
+  </div>
+
   <div class="app">
     <nav class="sidebar">
       <div class="logo stagger" style="--i:0">GramApp</div>
@@ -114,51 +119,49 @@
     </div>
   </div>
 
-<!-- Модалка авторизации -->
-<div class="auth-modal" id="auth-modal">
-  <div class="auth-container">
-    <div class="auth-tabs">
-      <button class="auth-tab active" data-tab="signin">Вход</button>
-      <button class="auth-tab" data-tab="signup">Регистрация</button>
+  <!-- Модалка авторизации -->
+  <div class="auth-modal" id="auth-modal">
+    <div class="auth-container">
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="signin">Вход</button>
+        <button class="auth-tab" data-tab="signup">Регистрация</button>
+      </div>
+
+      <form class="auth-form" id="signin-form">
+        <h2>Войти в GramApp</h2>
+        <div class="form-field">
+          <label>Email</label>
+          <input type="email" id="signin-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-field">
+          <label>Пароль</label>
+          <input type="password" id="signin-password" placeholder="••••••••" required>
+        </div>
+        <div id="signin-captcha"></div>
+        <button type="submit" class="auth-submit">Войти</button>
+        <div class="auth-error" id="signin-error"></div>
+      </form>
+
+      <form class="auth-form hidden" id="signup-form">
+        <h2>Создать аккаунт</h2>
+        <div class="form-field">
+          <label>Имя пользователя</label>
+          <input type="text" id="signup-username" placeholder="username" required minlength="3" maxlength="20">
+        </div>
+        <div class="form-field">
+          <label>Email</label>
+          <input type="email" id="signup-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-field">
+          <label>Пароль</label>
+          <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
+        </div>
+        <div id="signup-captcha"></div>
+        <button type="submit" class="auth-submit">Зарегистрироваться</button>
+        <div class="auth-error" id="signup-error"></div>
+      </form>
     </div>
-
-    <!-- Форма входа -->
-    <form class="auth-form" id="signin-form">
-      <h2>Войти в GramApp</h2>
-      <div class="form-field">
-        <label>Email</label>
-        <input type="email" id="signin-email" placeholder="your@email.com" required>
-      </div>
-      <div class="form-field">
-        <label>Пароль</label>
-        <input type="password" id="signin-password" placeholder="••••••••" required>
-      </div>
-      <div id="signin-captcha"></div>
-      <button type="submit" class="auth-submit">Войти</button>
-      <div class="auth-error" id="signin-error"></div>
-    </form>
-
-    <!-- Форма регистрации -->
-    <form class="auth-form hidden" id="signup-form">
-      <h2>Создать аккаунт</h2>
-      <div class="form-field">
-        <label>Имя пользователя</label>
-        <input type="text" id="signup-username" placeholder="username" required minlength="3" maxlength="20">
-      </div>
-      <div class="form-field">
-        <label>Email</label>
-        <input type="email" id="signup-email" placeholder="your@email.com" required>
-      </div>
-      <div class="form-field">
-        <label>Пароль</label>
-        <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
-      </div>
-      <div id="signup-captcha"></div>
-      <button type="submit" class="auth-submit">Зарегистрироваться</button>
-      <div class="auth-error" id="signup-error"></div>
-    </form>
   </div>
-</div>
 
   <div class="toast" id="toast">Готово</div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
