@@ -1,10 +1,51 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const splashScreen = document.getElementById('splash-screen');
+  const MIN_SPLASH_TIME = 1500; // Минимум 1.5с показа splash
+  const splashStart = Date.now();
+
+  function hideSplash() {
+    const elapsed = Date.now() - splashStart;
+    const remaining = Math.max(0, MIN_SPLASH_TIME - elapsed);
+    setTimeout(() => {
+      splashScreen.classList.add('hide');
+      setTimeout(() => splashScreen.remove(), 700);
+    }, remaining);
+  }
+
   if (!window.supabaseClient) {
-    console.error('❌ Supabase не инициализирован! Проверь supabase.js');
+    console.error('❌ Supabase не инициализирован!');
+    hideSplash();
     return;
   }
 
   const supabase = window.supabaseClient;
+
+  // ============================================
+  // LOADER (видео 10% от контейнера)
+  // ============================================
+  function showLoader(container) {
+    if (!container || container.querySelector('.loader-video')) return;
+    const prevPos = getComputedStyle(container).position;
+    if (prevPos === 'static') container.style.position = 'relative';
+    
+    const video = document.createElement('video');
+    video.className = 'loader-video';
+    video.src = 'loading_anim.mp4';
+    video.autoplay = true;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    container.appendChild(video);
+  }
+
+  function hideLoader(container) {
+    if (!container) return;
+    const loader = container.querySelector('.loader-video');
+    if (loader) {
+      loader.style.opacity = '0';
+      setTimeout(() => loader.remove(), 200);
+    }
+  }
 
   // ============================================
   // ИКОНКИ
@@ -19,14 +60,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   function hydrateIcons(root = document) {
-    root.querySelectorAll('.like-btn').forEach(b => (b.innerHTML = ICONS.heart));
+    root.querySelectorAll('.like-btn').forEach(b => {
+      if (!b.classList.contains('liked')) b.innerHTML = ICONS.heart;
+    });
     root.querySelectorAll('.focus-comment-btn').forEach(b => (b.innerHTML = ICONS.chat));
     root.querySelectorAll('.share-btn').forEach(b => (b.innerHTML = ICONS.send));
-    root.querySelectorAll('.save-btn').forEach(b => (b.innerHTML = ICONS.bookmark));
+    root.querySelectorAll('.save-btn').forEach(b => {
+      if (!b.classList.contains('saved')) b.innerHTML = ICONS.bookmark;
+    });
   }
 
   // ============================================
-  // ЭЛЕМЕНТЫ DOM
+  // DOM
   // ============================================
   const feed = document.getElementById('feed');
   const searchBar = document.getElementById('search-bar');
@@ -60,33 +105,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function escapeHTML(str) {
     return str.replace(/[&<>'"]/g, tag => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      "'": '&#39;',
-      '"': '&quot;'
+      '&': '&amp;', '<': '&lt;', '>': '&gt;',
+      "'": '&#39;', '"': '&quot;'
     }[tag]));
   }
 
-  // Перевод ошибок Supabase на русский
   function translateAuthError(error) {
     const msg = error.message || '';
     if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль';
     if (msg.includes('Email not confirmed')) return 'Email не подтверждён';
     if (msg.includes('User already registered')) return 'Пользователь с таким email уже существует';
     if (msg.includes('Password should be')) return 'Пароль должен быть минимум 6 символов';
-    if (msg.includes('Unable to validate email')) return 'Некорректный email';
     if (msg.includes('duplicate key')) return 'Это имя пользователя уже занято';
-    if (msg.includes('rate limit')) return 'Слишком много попыток, подождите немного';
+    if (msg.includes('rate limit')) return 'Слишком много попыток, подождите';
     return msg;
   }
 
   // ============================================
-  // reCAPTCHA (ЯВНЫЙ РЕНДЕР)
+  // reCAPTCHA
   // ============================================
   let signinCaptchaWidget = null;
   let signupCaptchaWidget = null;
-  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g'; // ← ВСТАВЬ СЮДА СВОЙ SITE KEY!
+  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g';
 
   window.onRecaptchaLoad = function() {
     const signinContainer = document.getElementById('signin-captcha');
@@ -95,14 +135,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (signinContainer && window.grecaptcha) {
       signinCaptchaWidget = grecaptcha.render(signinContainer, {
         sitekey: RECAPTCHA_SITE_KEY,
-        theme: 'dark'
+        theme: 'light'
       });
     }
-
     if (signupContainer && window.grecaptcha) {
       signupCaptchaWidget = grecaptcha.render(signupContainer, {
         sitekey: RECAPTCHA_SITE_KEY,
-        theme: 'dark'
+        theme: 'light'
       });
     }
   };
@@ -115,21 +154,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     if (session) {
       currentUser = session.user;
-      console.log('✅ Пользователь авторизован:', currentUser.id);
+      console.log('✅ Авторизован:', currentUser.id);
       await loadUserData();
       document.getElementById('auth-modal')?.classList.remove('open');
     } else {
-      console.log('🔐 Пользователь не авторизован');
+      console.log('🔐 Не авторизован');
       showAuthModal();
     }
   }
 
   async function loadUserData() {
     const { data: profile } = await supabase
-      .from('profiles')
-      .select('username')
-      .eq('id', currentUser.id)
-      .single();
+      .from('profiles').select('username')
+      .eq('id', currentUser.id).single();
 
     if (profile) {
       currentUser.username = profile.username;
@@ -146,13 +183,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadSavedStatuses() {
     const { data: saves } = await supabase
-      .from('saves')
-      .select('post_id')
+      .from('saves').select('post_id')
       .eq('user_id', currentUser.id);
-    
-    if (saves) {
-      userSavedPosts = new Set(saves.map(s => s.post_id));
-    }
+    if (saves) userSavedPosts = new Set(saves.map(s => s.post_id));
   }
 
   function showAuthModal() {
@@ -163,16 +196,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('auth-modal')?.classList.remove('open');
   }
 
-  // Переключение вкладок
   document.querySelectorAll('.auth-tab').forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
-      
       const target = tab.dataset.tab;
       document.getElementById('signin-form').classList.toggle('hidden', target !== 'signin');
       document.getElementById('signup-form').classList.toggle('hidden', target !== 'signup');
-      
       ['signin-error', 'signup-error'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
@@ -180,10 +210,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // ВХОД
   document.getElementById('signin-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    
     const email = document.getElementById('signin-email').value.trim();
     const password = document.getElementById('signin-password').value;
     const errorEl = document.getElementById('signin-error');
@@ -193,7 +221,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (window.grecaptcha && signinCaptchaWidget !== null) {
       captchaToken = grecaptcha.getResponse(signinCaptchaWidget);
     }
-
     if (!captchaToken) {
       errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
       return;
@@ -206,14 +233,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-
       currentUser = data.user;
       hideAuthModal();
       grecaptcha.reset(signinCaptchaWidget);
       showToast('Добро пожаловать!');
       await loadUserData();
     } catch (error) {
-      console.error('Ошибка входа:', error);
       errorEl.textContent = translateAuthError(error);
       grecaptcha.reset(signinCaptchaWidget);
     } finally {
@@ -222,10 +247,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // РЕГИСТРАЦИЯ
   document.getElementById('signup-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    
     const username = document.getElementById('signup-username').value.trim().toLowerCase();
     const email = document.getElementById('signup-email').value.trim();
     const password = document.getElementById('signup-password').value;
@@ -236,12 +259,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (window.grecaptcha && signupCaptchaWidget !== null) {
       captchaToken = grecaptcha.getResponse(signupCaptchaWidget);
     }
-
     if (!captchaToken) {
       errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
       return;
     }
-
     if (username.length < 3) {
       errorEl.textContent = 'Имя пользователя должно быть минимум 3 символа';
       return;
@@ -253,27 +274,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
+        email, password,
         options: { data: { username } }
       });
-
       if (error) throw error;
+      if (!data.user) throw new Error('Не удалось создать пользователя');
 
-      if (!data.user) {
-        throw new Error('Не удалось создать пользователя');
-      }
-
-      // Создаём профиль
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        username
-      });
-
-      if (profileError) {
-        console.error('Ошибка создания профиля:', profileError);
-      }
-
+      await supabase.from('profiles').insert({ id: data.user.id, username });
       currentUser = data.user;
       currentUser.username = username;
 
@@ -282,7 +289,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Аккаунт создан!');
       await loadUserData();
     } catch (error) {
-      console.error('Ошибка регистрации:', error);
       errorEl.textContent = translateAuthError(error);
       grecaptcha.reset(signupCaptchaWidget);
     } finally {
@@ -291,7 +297,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // ВЫХОД
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
@@ -299,7 +304,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentUser = null;
       userSavedPosts.clear();
       showToast('Вы вышли из аккаунта');
-      
       document.querySelectorAll('.post').forEach(p => p.remove());
       storiesBar.innerHTML = '';
       showAuthModal();
@@ -310,6 +314,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ПОСТЫ
   // ============================================
   async function loadPosts() {
+    showLoader(feed);
     const { data: posts, error } = await supabase
       .from('posts')
       .select(`
@@ -319,6 +324,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         comments (*, profiles!comments_user_id_fkey (username))
       `)
       .order('created_at', { ascending: false });
+
+    hideLoader(feed);
 
     if (error) {
       console.error('Ошибка загрузки постов:', error);
@@ -395,11 +402,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   // СТОРИС
   // ============================================
   async function loadStories() {
+    showLoader(storiesBar);
     const { data: stories, error } = await supabase
-      .from('stories')
-      .select('*')
+      .from('stories').select('*')
       .order('created_at', { ascending: false })
       .limit(10);
+
+    hideLoader(storiesBar);
 
     if (error) {
       console.error('Ошибка загрузки сторис:', error);
@@ -407,7 +416,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     storiesBar.innerHTML = '';
-
     stories.forEach(story => {
       const img = document.createElement('img');
       img.src = story.image_url;
@@ -419,7 +427,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ============================================
-  // REALTIME ПОДПИСКА
+  // REALTIME
   // ============================================
   function setupRealtimeSubscriptions() {
     supabase
@@ -431,9 +439,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const { data: post } = await supabase
               .from('posts')
               .select(`*, profiles!posts_user_id_fkey (username), likes (user_id), comments (*)`)
-              .eq('id', payload.new.id)
-              .single();
-            
+              .eq('id', payload.new.id).single();
             if (post) renderPost(post);
           } else if (payload.eventType === 'DELETE') {
             const postEl = document.querySelector(`[data-post-id="${payload.old.id}"]`);
@@ -450,12 +456,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         async (payload) => {
           const postId = payload.new?.post_id || payload.old?.post_id;
           if (!postId) return;
-
           const { count } = await supabase
-            .from('likes')
-            .select('*', { count: 'exact', head: true })
+            .from('likes').select('*', { count: 'exact', head: true })
             .eq('post_id', postId);
-
           const postEl = document.querySelector(`[data-post-id="${postId}"]`);
           if (postEl) {
             const countEl = postEl.querySelector('.likes-count span');
@@ -472,19 +475,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         async (payload) => {
           const postId = payload.new?.post_id || payload.old?.post_id;
           if (!postId) return;
-
           const postEl = document.querySelector(`[data-post-id="${postId}"]`);
           if (!postEl) return;
-
           const commentsList = postEl.querySelector('.comments-list');
 
           if (payload.eventType === 'INSERT') {
             let commentAuthor = payload.new.user_id.substring(0, 8);
             const { data: profile } = await supabase
-              .from('profiles')
-              .select('username')
-              .eq('id', payload.new.user_id)
-              .single();
+              .from('profiles').select('username')
+              .eq('id', payload.new.user_id).single();
             if (profile) commentAuthor = profile.username;
 
             const commentEl = document.createElement('div');
@@ -512,8 +511,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tab = link.dataset.tab;
       const posts = Array.from(document.querySelectorAll('.post'));
-
       const contentElements = [searchBar, storiesBar, profileView, document.querySelector('.banners-carousel'), ...posts].filter(el => el && !el.hidden);
+      
       contentElements.forEach(el => {
         el.style.transition = 'opacity 0.2s ease-out';
         el.style.opacity = '0';
@@ -683,10 +682,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const post = e.target.closest('.post');
     const postId = post.dataset.postId;
+    const contentEl = post.querySelector('.content');
 
+    showLoader(contentEl);
     const { error } = await supabase.from('comments').insert({ 
       post_id: postId, user_id: currentUser.id, text 
     });
+    hideLoader(contentEl);
 
     if (error) {
       showToast('Ошибка добавления комментария');
@@ -746,11 +748,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const imgUrl = imgUrlInput.value.trim();
       const caption = document.getElementById('post-caption').value.trim();
 
+      showLoader(createModal);
       const { error } = await supabase.from('posts').insert({
         user_id: currentUser.id,
         image_url: imgUrl,
         caption: caption
       });
+      hideLoader(createModal);
 
       if (error) {
         showToast('Ошибка создания поста');
@@ -881,5 +885,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ============================================
   // ЗАПУСК
   // ============================================
-  initAuth();
+  try {
+    await initAuth();
+  } catch (err) {
+    console.error('Ошибка инициализации:', err);
+  } finally {
+    hideSplash();
+  }
 });
