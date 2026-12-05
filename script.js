@@ -6,6 +6,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const supabase = window.supabaseClient;
 
+  // ============================================
+  // ИКОНКИ
+  // ============================================
   const ICONS = {
     heart: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143q.09.083.176.171a3 3 0 0 1 .176-.17c1.26-1.032 3.064-1.734 4.625-1.821 1.522-.085 2.869.423 3.68 1.3 1.115 1.202 1.4 2.978.353 5.07-1.047 2.092-3.119 4.432-6.319 6.727z"/></svg>',
     heartFill: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>',
@@ -22,6 +25,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     root.querySelectorAll('.save-btn').forEach(b => (b.innerHTML = ICONS.bookmark));
   }
 
+  // ============================================
+  // ЭЛЕМЕНТЫ DOM
+  // ============================================
   const feed = document.getElementById('feed');
   const searchBar = document.getElementById('search-bar');
   const searchInput = document.getElementById('search-input');
@@ -32,6 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let currentUser = null;
   let toastTimer;
+  let userSavedPosts = new Set();
 
   function showToast(msg) {
     toast.textContent = msg;
@@ -50,6 +57,55 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.classList.add('tab-switch-anim');
     });
   }
+
+  function escapeHTML(str) {
+    return str.replace(/[&<>'"]/g, tag => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      "'": '&#39;',
+      '"': '&quot;'
+    }[tag]));
+  }
+
+  // Перевод ошибок Supabase на русский
+  function translateAuthError(error) {
+    const msg = error.message || '';
+    if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль';
+    if (msg.includes('Email not confirmed')) return 'Email не подтверждён';
+    if (msg.includes('User already registered')) return 'Пользователь с таким email уже существует';
+    if (msg.includes('Password should be')) return 'Пароль должен быть минимум 6 символов';
+    if (msg.includes('Unable to validate email')) return 'Некорректный email';
+    if (msg.includes('duplicate key')) return 'Это имя пользователя уже занято';
+    if (msg.includes('rate limit')) return 'Слишком много попыток, подождите немного';
+    return msg;
+  }
+
+  // ============================================
+  // reCAPTCHA (ЯВНЫЙ РЕНДЕР)
+  // ============================================
+  let signinCaptchaWidget = null;
+  let signupCaptchaWidget = null;
+  const RECAPTCHA_SITE_KEY = 'YOUR_SITE_KEY'; // ← ВСТАВЬ СЮДА СВОЙ SITE KEY!
+
+  window.onRecaptchaLoad = function() {
+    const signinContainer = document.getElementById('signin-captcha');
+    const signupContainer = document.getElementById('signup-captcha');
+
+    if (signinContainer && window.grecaptcha) {
+      signinCaptchaWidget = grecaptcha.render(signinContainer, {
+        sitekey: RECAPTCHA_SITE_KEY,
+        theme: 'dark'
+      });
+    }
+
+    if (signupContainer && window.grecaptcha) {
+      signupCaptchaWidget = grecaptcha.render(signupContainer, {
+        sitekey: RECAPTCHA_SITE_KEY,
+        theme: 'dark'
+      });
+    }
+  };
 
   // ============================================
   // АВТОРИЗАЦИЯ
@@ -88,8 +144,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupRealtimeSubscriptions();
   }
 
-  // Загружаем какие посты сохранены у пользователя
-  let userSavedPosts = new Set();
   async function loadSavedStatuses() {
     const { data: saves } = await supabase
       .from('saves')
@@ -116,205 +170,128 @@ document.addEventListener('DOMContentLoaded', async () => {
       tab.classList.add('active');
       
       const target = tab.dataset.tab;
-      const signinForm = document.getElementById('signin-form');
-      const signupForm = document.getElementById('signup-form');
-      const verifyForm = document.getElementById('verify-form');
+      document.getElementById('signin-form').classList.toggle('hidden', target !== 'signin');
+      document.getElementById('signup-form').classList.toggle('hidden', target !== 'signup');
       
-      if (signinForm) signinForm.classList.toggle('hidden', target !== 'signin');
-      if (signupForm) signupForm.classList.toggle('hidden', target !== 'signup');
-      if (verifyForm) verifyForm.classList.add('hidden');
-      
-      ['signin-error', 'signup-error', 'verify-error'].forEach(id => {
+      ['signin-error', 'signup-error'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
       });
     });
   });
 
-  // Вход
-  const signinForm = document.getElementById('signin-form');
-  if (signinForm) {
-    signinForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const email = document.getElementById('signin-email').value.trim();
-      const password = document.getElementById('signin-password').value;
-      const captchaToken = window.grecaptcha ? grecaptcha.getResponse() : '';
-      const errorEl = document.getElementById('signin-error');
-      const submitBtn = e.target.querySelector('.auth-submit');
-
-      if (!captchaToken) {
-        if (errorEl) errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Вход...';
-      if (errorEl) errorEl.textContent = '';
-
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-
-        currentUser = data.user;
-        hideAuthModal();
-        if (window.grecaptcha) grecaptcha.reset();
-        showToast('Добро пожаловать!');
-        await loadUserData();
-      } catch (error) {
-        if (errorEl) errorEl.textContent = error.message;
-        if (window.grecaptcha) grecaptcha.reset();
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Войти';
-      }
-    });
-  }
-
-  // Регистрация
-  const signupForm = document.getElementById('signup-form');
-  if (signupForm) {
-    signupForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const username = document.getElementById('signup-username').value.trim().toLowerCase();
-      const email = document.getElementById('signup-email').value.trim();
-      const password = document.getElementById('signup-password').value;
-      const captchaToken = window.grecaptcha ? grecaptcha.getResponse() : '';
-      const errorEl = document.getElementById('signup-error');
-      const submitBtn = e.target.querySelector('.auth-submit');
-
-      if (!captchaToken) {
-        if (errorEl) errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
-        return;
-      }
-
-      if (username.length < 3) {
-        if (errorEl) errorEl.textContent = 'Имя пользователя должно быть минимум 3 символа';
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Регистрация...';
-      if (errorEl) errorEl.textContent = '';
-
-      try {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { username } }
-        });
-
-        if (error) throw error;
-
-        if (data.user && !data.session) {
-          // Требуется подтверждение email
-          document.getElementById('verify-email').textContent = email;
-          document.getElementById('signup-form').classList.add('hidden');
-          document.getElementById('verify-form').classList.remove('hidden');
-          
-          // Сохраняем данные для подтверждения
-          window._pendingVerify = { email, password, username };
-          
-          if (window.grecaptcha) grecaptcha.reset();
-          showToast('Код подтверждения отправлен на email');
-        } else {
-          currentUser = data.user;
-          await createProfile(currentUser.id, username);
-          hideAuthModal();
-          if (window.grecaptcha) grecaptcha.reset();
-          showToast('Аккаунт создан!');
-          await loadUserData();
-        }
-      } catch (error) {
-        if (errorEl) errorEl.textContent = error.message;
-        if (window.grecaptcha) grecaptcha.reset();
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Зарегистрироваться';
-      }
-    });
-  }
-
-  async function createProfile(userId, username) {
-    const { error } = await supabase
-      .from('profiles')
-      .upsert({ id: userId, username });
+  // ВХОД
+  document.getElementById('signin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
     
-    if (error) console.error('Ошибка создания профиля:', error);
-  }
+    const email = document.getElementById('signin-email').value.trim();
+    const password = document.getElementById('signin-password').value;
+    const errorEl = document.getElementById('signin-error');
+    const submitBtn = e.target.querySelector('.auth-submit');
 
-  // Верификация email
-  const verifyForm = document.getElementById('verify-form');
-  if (verifyForm) {
-    verifyForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const code = document.getElementById('verify-code').value.trim();
-      const errorEl = document.getElementById('verify-error');
-      const submitBtn = e.target.querySelector('.auth-submit');
-      const pending = window._pendingVerify;
+    let captchaToken = '';
+    if (window.grecaptcha && signinCaptchaWidget !== null) {
+      captchaToken = grecaptcha.getResponse(signinCaptchaWidget);
+    }
 
-      if (!pending) {
-        if (errorEl) errorEl.textContent = 'Сессия истекла, начните заново';
-        return;
+    if (!captchaToken) {
+      errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Вход...';
+    errorEl.textContent = '';
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+
+      currentUser = data.user;
+      hideAuthModal();
+      grecaptcha.reset(signinCaptchaWidget);
+      showToast('Добро пожаловать!');
+      await loadUserData();
+    } catch (error) {
+      console.error('Ошибка входа:', error);
+      errorEl.textContent = translateAuthError(error);
+      grecaptcha.reset(signinCaptchaWidget);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Войти';
+    }
+  });
+
+  // РЕГИСТРАЦИЯ
+  document.getElementById('signup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const username = document.getElementById('signup-username').value.trim().toLowerCase();
+    const email = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+    const errorEl = document.getElementById('signup-error');
+    const submitBtn = e.target.querySelector('.auth-submit');
+
+    let captchaToken = '';
+    if (window.grecaptcha && signupCaptchaWidget !== null) {
+      captchaToken = grecaptcha.getResponse(signupCaptchaWidget);
+    }
+
+    if (!captchaToken) {
+      errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
+      return;
+    }
+
+    if (username.length < 3) {
+      errorEl.textContent = 'Имя пользователя должно быть минимум 3 символа';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Регистрация...';
+    errorEl.textContent = '';
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { username } }
+      });
+
+      if (error) throw error;
+
+      if (!data.user) {
+        throw new Error('Не удалось создать пользователя');
       }
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Проверка...';
+      // Создаём профиль
+      const { error: profileError } = await supabase.from('profiles').insert({
+        id: data.user.id,
+        username
+      });
 
-      try {
-        const { data, error } = await supabase.auth.verifyOtp({
-          email: pending.email,
-          token: code,
-          type: 'email'
-        });
-
-        if (error) throw error;
-
-        currentUser = data.user;
-        await createProfile(currentUser.id, pending.username);
-        delete window._pendingVerify;
-
-        hideAuthModal();
-        showToast('Email подтверждён!');
-        await loadUserData();
-      } catch (error) {
-        if (errorEl) errorEl.textContent = error.message;
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Подтвердить';
+      if (profileError) {
+        console.error('Ошибка создания профиля:', profileError);
       }
-    });
-  }
 
-  // Повторная отправка кода
-  const resendBtn = document.getElementById('resend-btn');
-  if (resendBtn) {
-    resendBtn.addEventListener('click', async () => {
-      const pending = window._pendingVerify;
-      if (!pending) return;
+      currentUser = data.user;
+      currentUser.username = username;
 
-      resendBtn.disabled = true;
-      resendBtn.textContent = 'Отправляем...';
+      hideAuthModal();
+      grecaptcha.reset(signupCaptchaWidget);
+      showToast('Аккаунт создан!');
+      await loadUserData();
+    } catch (error) {
+      console.error('Ошибка регистрации:', error);
+      errorEl.textContent = translateAuthError(error);
+      grecaptcha.reset(signupCaptchaWidget);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Зарегистрироваться';
+    }
+  });
 
-      try {
-        const { error } = await supabase.auth.resend({
-          type: 'signup',
-          email: pending.email
-        });
-
-        if (error) throw error;
-        showToast('Код отправлен повторно');
-      } catch (error) {
-        showToast('Ошибка: ' + error.message);
-      } finally {
-        resendBtn.disabled = false;
-        resendBtn.textContent = 'Отправить код повторно';
-      }
-    });
-  }
-
-  // Выход
+  // ВЫХОД
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
@@ -330,7 +307,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ============================================
-  // ЗАГРУЗКА ПОСТОВ
+  // ПОСТЫ
   // ============================================
   async function loadPosts() {
     const { data: posts, error } = await supabase
@@ -348,9 +325,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    const existingPosts = document.querySelectorAll('.post');
-    existingPosts.forEach(p => p.remove());
-
+    document.querySelectorAll('.post').forEach(p => p.remove());
     posts.forEach(post => renderPost(post));
   }
 
@@ -417,7 +392,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ============================================
-  // ЗАГРУЗКА СТОРИС
+  // СТОРИС
   // ============================================
   async function loadStories() {
     const { data: stories, error } = await supabase
@@ -532,7 +507,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
-      const oldActive = document.querySelector('.nav-item.active');
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       link.classList.add('active');
 
@@ -902,16 +876,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (touchEndX < touchStartX - 50) nextBanner();
       if (touchEndX > touchStartX + 50) prevBanner();
     }
-  }
-
-  function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, tag => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      "'": '&#39;',
-      '"': '&quot;'
-    }[tag]));
   }
 
   // ============================================
