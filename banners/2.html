@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Программирование повсюду | GramApp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f7f7;
+      --surface-hover: #ebebeb;
+      --border: #e5e5e5;
+      --text: #1a1a1a;
+      --muted: #6b6b6b;
+      --accent: #0070f3;
+      --radius: 12px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.7;
+    }
+
+    /* ============================================ */
+    /* LOADER                                        */
+    /* ============================================ */
+    .page-loader {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: grid;
+      place-items: center;
+      z-index: 9999;
+      opacity: 1;
+      transition: opacity 0.4s var(--ease-out);
+    }
+
+    .page-loader.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .page-loader video {
+      width: 10vh;
+      height: 10vh;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* ============================================ */
+    /* КОНТЕНТ СТАТЬИ                                */
+    /* ============================================ */
+    .article-wrapper {
+      opacity: 0;
+      transition: opacity 0.6s var(--ease-out);
+    }
+
+    .article-wrapper.visible {
+      opacity: 1;
+    }
+
+    /* Картинка баннера */
+    .article-banner {
+      width: 100%;
+      aspect-ratio: 4 / 1;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Контейнер */
+    .article-container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+    }
+
+    /* Кнопка назад */
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 32px;
+      transition: background 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+      border: 1px solid var(--border);
+    }
+
+    .back-link:hover {
+      background: var(--surface-hover);
+      transform: translateX(-2px);
+    }
+
+    .back-link svg {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s var(--ease-out);
+    }
+
+    .back-link:hover svg {
+      transform: translateX(-3px);
+    }
+
+    /* Заголовок */
+    .article-title {
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+
+    /* Мета-информация */
+    .article-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .meta-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    /* Контент статьи */
+    .article-content {
+      font-size: 17px;
+      line-height: 1.8;
+      color: var(--text);
+    }
+
+    .article-content p {
+      margin-bottom: 20px;
+    }
+
+    .article-content h2 {
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 40px;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+
+    .article-content h3 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 28px;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .article-content strong {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .article-content em {
+      font-style: normal;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .article-content a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .article-content ul,
+    .article-content ol {
+      margin-bottom: 20px;
+      padding-left: 24px;
+    }
+
+    .article-content li {
+      margin-bottom: 8px;
+    }
+
+    .article-content blockquote {
+      border-left: 4px solid var(--accent);
+      padding-left: 20px;
+      margin: 24px 0;
+      font-size: 19px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* Дата внизу */
+    .article-footer {
+      margin-top: 60px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .article-footer .published-label {
+      font-size: 11px;
+      display: block;
+      margin-bottom: 6px;
+      opacity: 0.7;
+    }
+
+    .article-footer .published-date {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    /* Мобильная адаптация */
+    @media (max-width: 768px) {
+      .article-container {
+        padding: 24px 20px 60px;
+      }
+
+      .article-title {
+        font-size: 30px;
+      }
+
+      .article-content {
+        font-size: 16px;
+      }
+
+      .article-content h2 {
+        font-size: 22px;
+      }
+
+      .article-content h3 {
+        font-size: 18px;
+      }
+
+      .article-banner {
+        aspect-ratio: 16 / 9;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOADER -->
+  <div class="page-loader" id="page-loader">
+    <video src="/loading_anim.mp4" autoplay muted playsinline loop></video>
+  </div>
+
+  <!-- КОНТЕНТ -->
+  <div class="article-wrapper" id="article-wrapper">
+    <!-- Картинка баннера -->
+    <img src="/banner_1.png" alt="Баннер статьи" class="article-banner">
+
+    <div class="article-container">
+      <!-- Кнопка назад -->
+      <a href="/" class="back-link">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+        Назад
+      </a>
+
+      <!-- Заголовок -->
+      <h1 class="article-title">Программирование повсюду</h1>
+
+      <!-- Мета -->
+      <div class="article-meta">
+        <span>GramApp Editorial</span>
+        <span class="meta-dot"></span>
+        <span>5 мин чтения</span>
+        <span class="meta-dot"></span>
+        <span>Технологии</span>
+      </div>
+
+      <!-- Контент статьи -->
+      <div class="article-content">
+        <p>В современном мире программирование перестало быть уделом только IT-специалистов. Сегодня умение писать код стало ключевым навыком для специалистов самых разных областей — от биологии до гуманитарных наук.</p>
+
+        <h2>Биологи и генетики</h2>
+        <p>Современная биология невозможна без анализа больших данных. Биоинформатика использует <em>Python</em> и <em>R</em> для расшифровки геномов, моделирования белков и анализа эволюционных деревьев. Каждая новая научная публикация требует навыков работы с кодом.</p>
+
+        <h2>Химики</h2>
+        <p>Вычислительная химия позволяет моделировать молекулярные взаимодействия, предсказывать свойства веществ и ускорять разработку новых лекарств. Без программирования это было бы невозможно.</p>
+
+        <blockquote>Программирование — это новый язык коммуникации между дисциплинами</blockquote>
+
+        <h2>Гуманитарии</h2>
+        <p>Digital Humanities используют алгоритмы для анализа текстов, визуализации исторических данных и создания интерактивных архивов. Цифровые инструменты открывают новые грани в изучении культуры.</p>
+
+        <h3>Что это даёт?</h3>
+        <ul>
+          <li>Автоматизация рутинных задач</li>
+          <li>Анализ больших объёмов данных</li>
+          <li>Создание интерактивных визуализаций</li>
+          <li>Междисциплинарные исследования</li>
+        </ul>
+
+        <h2>Заключение</h2>
+        <p>Программирование — это <strong>новый язык коммуникации между дисциплинами</strong>. Освоив его, вы получаете мощный инструмент для решения задач в любой сфере деятельности.</p>
+      </div>
+
+      <!-- Дата публикации -->
+      <footer class="article-footer">
+        <span class="published-label">Опубликовано</span>
+        <span class="published-date">5 декабря 2026</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // Показываем loader ровно 1 секунду
+    const LOADER_DURATION = 1000;
+    const loader = document.getElementById('page-loader');
+    const wrapper = document.getElementById('article-wrapper');
+
+    setTimeout(() => {
+      loader.classList.add('hide');
+      wrapper.classList.add('visible');
+      setTimeout(() => loader.remove(), 500);
+    }, LOADER_DURATION);
+  </script>
+</body>
+</html>
