@@ -16,11 +16,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Huninn', -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
-.serif, .logo {
-  font-family: 'Huninn', Georgia, serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 body {
@@ -42,7 +38,7 @@ body {
   place-items: center;
   z-index: 9999;
   opacity: 1;
-  transition: opacity 0.6s var(--ease-out);
+  transition: opacity 0.4s var(--ease-out);
 }
 
 .splash-screen.hide {
@@ -51,14 +47,14 @@ body {
 }
 
 .splash-screen video {
-  width: 3em;
-  height: 3em;
+  width: 20vh;
+  height: 20vh;
   object-fit: contain;
   display: block;
 }
 
 /* ============================================ */
-/* LOADER (10% от контейнера)                    */
+/* LOADER                                        */
 /* ============================================ */
 .loader-video {
   position: absolute;
@@ -135,7 +131,6 @@ body {
 .logo {
   font-size: 26px;
   font-weight: 800;
-  font-style: italic;
   letter-spacing: -0.02em;
   padding: 0 12px 20px;
   color: var(--text);
@@ -189,10 +184,6 @@ body {
   color: var(--accent);
 }
 
-.sidebar a.active span {
-  color: var(--text);
-}
-
 .feed {
   max-width: 490px;
   width: 100%;
@@ -233,67 +224,50 @@ body {
   cursor: pointer;
 }
 
-/* Баннеры карусель */
+/* ============================================ */
+/* БАННЕРЫ КАРУСЕЛЬ                              */
+/* ============================================ */
 .banners-carousel {
   position: relative;
   margin-bottom: 0;
+}
+
+.banners-viewport {
   overflow: hidden;
+  border-radius: var(--radius);
 }
 
 .banners-track {
   display: flex;
-  transition: transform 0.4s var(--ease-out);
-  gap: 16px;
+  transition: transform 0.5s var(--ease-out);
+  will-change: transform;
 }
 
 .banner-card {
-  flex: 0 0 calc(100% - 32px);
-  min-width: 280px;
-  background: linear-gradient(135deg, var(--accent), #7928ca);
-  border-radius: var(--radius);
-  padding: 24px;
+  flex: 0 0 100%;
+  display: block;
   text-decoration: none;
-  color: #ffffff;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: transform 0.3s var(--ease-out), box-shadow 0.3s;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 112, 243, 0.2);
+  overflow: hidden;
+  border-radius: var(--radius);
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s;
 }
 
 .banner-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 112, 243, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
-.banner-content { flex: 1; }
-
-.banner-content h3 {
-  font-size: 20px;
-  font-weight: 700;
-  margin-bottom: 8px;
-  line-height: 1.3;
+.banner-card img {
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  object-fit: cover;
+  display: block;
 }
-
-.banner-content p {
-  font-size: 14px;
-  opacity: 0.9;
-  line-height: 1.5;
-}
-
-.banner-arrow {
-  font-size: 32px;
-  font-weight: 300;
-  margin-left: 16px;
-  transition: transform 0.3s;
-}
-
-.banner-card:hover .banner-arrow { transform: translateX(4px); }
 
 .carousel-btn {
   position: absolute;
-  top: 40%;
+  top: calc(50% - 24px); /* Учитываем что точки снизу */
   transform: translateY(-50%);
   background: #ffffff;
   border: 1px solid var(--border);
@@ -308,13 +282,18 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s, background 0.2s;
+  transition: transform 0.2s, background 0.2s, opacity 0.2s;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .carousel-btn:hover {
   transform: translateY(-50%) scale(1.1);
   background: var(--surface);
+}
+
+.carousel-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .carousel-prev { left: 8px; }
@@ -324,7 +303,7 @@ body {
   display: flex;
   justify-content: center;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .carousel-dot {
@@ -334,6 +313,8 @@ body {
   background: var(--border);
   cursor: pointer;
   transition: background 0.2s, width 0.2s;
+  border: none;
+  padding: 0;
 }
 
 .carousel-dot.active {
@@ -342,6 +323,9 @@ body {
   border-radius: 4px;
 }
 
+/* ============================================ */
+/* STORIES                                       */
+/* ============================================ */
 .stories {
   display: flex;
   gap: 14px;
@@ -369,6 +353,9 @@ body {
 .stories img:hover { transform: scale(1.07); }
 .stories img.seen { background: var(--border); opacity: 0.6; }
 
+/* ============================================ */
+/* PROFILE                                       */
+/* ============================================ */
 .profile-view {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -394,7 +381,7 @@ body {
   border: 1px solid var(--border);
 }
 
-.profile-header h2 { font-size: 22px; color: var(--text); }
+.profile-header h2 { font-size: 22px; color: var(--text); font-weight: 700; }
 .profile-header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
 .logout-btn {
@@ -429,6 +416,9 @@ body {
 
 .profile-grid img:hover { transform: scale(1.03); }
 
+/* ============================================ */
+/* POSTS                                         */
+/* ============================================ */
 .post {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -521,7 +511,7 @@ body {
 
 .likes-count { font-weight: 700; font-size: 13px; margin-bottom: 6px; color: var(--text); }
 .caption { color: var(--text); }
-.caption strong { color: var(--text); }
+.caption strong { color: var(--text); font-weight: 700; }
 .caption em { color: var(--accent); font-size: 15px; font-style: normal; }
 
 .comments-list {
@@ -575,7 +565,9 @@ body {
   color: var(--accent);
 }
 
-/* Полноэкранное окно создания поста */
+/* ============================================ */
+/* CREATE MODAL                                  */
+/* ============================================ */
 .fullscreen-create {
   position: fixed;
   inset: 0;
@@ -689,7 +681,9 @@ body {
 
 .create-fields button.primary:hover { background: #000; transform: translateY(-1px); }
 
-/* Сторис вьювер */
+/* ============================================ */
+/* STORY MODAL                                   */
+/* ============================================ */
 .modal {
   display: none;
   position: fixed;
@@ -749,7 +743,9 @@ body {
   cursor: pointer;
 }
 
-/* Модалка авторизации */
+/* ============================================ */
+/* AUTH MODAL                                    */
+/* ============================================ */
 .auth-modal {
   position: fixed;
   inset: 0;
@@ -844,7 +840,11 @@ body {
 
 .form-field input:focus { border-color: var(--accent); }
 
-.g-recaptcha { margin: 8px 0; display: flex; justify-content: center; }
+#signin-captcha, #signup-captcha {
+  margin: 8px 0;
+  display: flex;
+  justify-content: center;
+}
 
 .auth-submit {
   padding: 14px;
@@ -868,8 +868,6 @@ body {
   font-weight: 600;
   min-height: 20px;
 }
-
-.auth-error.success { color: #00aa55; }
 
 .toast {
   position: fixed;
@@ -905,8 +903,5 @@ body {
   .create-body { grid-template-columns: 1fr; padding-top: 16px; }
   .preview-box { aspect-ratio: 16 / 9; }
   .toast { bottom: 72px; right: 16px; }
-  .banner-card { padding: 20px; }
-  .banner-content h3 { font-size: 18px; }
-  .banner-content p { font-size: 13px; }
   .carousel-btn { width: 32px; height: 32px; font-size: 20px; }
 }
