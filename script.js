@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ============================================
   let signinCaptchaWidget = null;
   let signupCaptchaWidget = null;
-  const RECAPTCHA_SITE_KEY = 'YOUR_SITE_KEY'; // ← Твой Site Key
+  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g'; // ← Твой Site Key
 
   window.onRecaptchaLoad = function() {
     const signinContainer = document.getElementById('signin-captcha');
