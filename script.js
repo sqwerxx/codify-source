@@ -2,12 +2,40 @@ document.addEventListener('DOMContentLoaded', async () => {
   const splashScreen = document.getElementById('splash-screen');
   const SPLASH_DURATION = 2000; // ровно 2 секунды
 
+  const STORAGE_KEY = 'gramapp_auth_state';
+
+  function saveAuthState(state) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...state,
+        timestamp: Date.now()
+      }));
+    } catch (e) {
+      console.warn('Не удалось сохранить состояние:', e);
+    }
+  }
+
+  function getAuthState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearAuthState() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+  }
+
   function hideSplash() {
     splashScreen.classList.add('hide');
     setTimeout(() => splashScreen.remove(), 500);
   }
 
-  // Автоматически скроем splash через 2 секунды
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
   if (!window.supabaseClient) {
@@ -34,6 +62,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     video.muted = true;
     video.loop = true;
     video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('disablepictureinpicture', '');
+    video.setAttribute('controlslist', 'nodownload nofullscreen noremoteplayback');
+    video.setAttribute('x-webkit-airplay', 'deny');
+    video.setAttribute('preload', 'auto');
     container.appendChild(video);
   }
 
@@ -112,11 +146,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   function translateAuthError(error) {
     const msg = error.message || '';
     if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль';
-    if (msg.includes('Email not confirmed')) return 'Email не подтверждён';
+    if (msg.includes('Email not confirmed')) return 'Email не подтверждён. Проверь почту';
     if (msg.includes('User already registered')) return 'Пользователь с таким email уже существует';
     if (msg.includes('Password should be')) return 'Пароль должен быть минимум 6 символов';
     if (msg.includes('duplicate key')) return 'Это имя пользователя уже занято';
     if (msg.includes('rate limit')) return 'Слишком много попыток, подождите';
+    if (msg.includes('email')) return 'Проверьте правильность email';
     return msg;
   }
 
@@ -125,7 +160,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ============================================
   let signinCaptchaWidget = null;
   let signupCaptchaWidget = null;
-  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g';
+  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g'; // ← Вставь свой Site Key
 
   window.onRecaptchaLoad = function() {
     const signinContainer = document.getElementById('signin-captcha');
@@ -151,26 +186,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function initAuth() {
     const { data: { session } } = await supabase.auth.getSession();
     
-    if (session) {
+    if (session && session.user) {
       currentUser = session.user;
-      console.log('✅ Авторизован:', currentUser.id);
+      console.log('✅ Сессия восстановлена:', currentUser.id);
+      
+      const { data: profile } = await supabase
+        .from('profiles').select('username')
+        .eq('id', currentUser.id).single();
+      
+      if (profile) currentUser.username = profile.username;
+      
       await loadUserData();
       document.getElementById('auth-modal')?.classList.remove('open');
-    } else {
-      console.log('🔐 Не авторизован');
-      showAuthModal();
+      return;
     }
+
+    const authState = getAuthState();
+    
+    if (authState && authState.pendingVerification) {
+      console.log('⏳ Ожидается подтверждение email');
+      showAuthModal('signup');
+      showToast('Проверь почту для подтверждения аккаунта');
+      return;
+    }
+
+    console.log('🔐 Пользователь не авторизован');
+    showAuthModal('signin');
   }
 
   async function loadUserData() {
-    const { data: profile } = await supabase
-      .from('profiles').select('username')
-      .eq('id', currentUser.id).single();
+    if (!currentUser.username) {
+      const { data: profile } = await supabase
+        .from('profiles').select('username')
+        .eq('id', currentUser.id).single();
 
-    if (profile) {
-      currentUser.username = profile.username;
-      const usernameEl = document.getElementById('profile-username');
-      if (usernameEl) usernameEl.textContent = profile.username;
+      if (profile) currentUser.username = profile.username;
+    }
+    
+    const usernameEl = document.getElementById('profile-username');
+    if (usernameEl && currentUser.username) {
+      usernameEl.textContent = currentUser.username;
     }
 
     await loadSavedStatuses();
@@ -181,19 +236,49 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function loadSavedStatuses() {
+    if (!currentUser) return;
     const { data: saves } = await supabase
       .from('saves').select('post_id')
       .eq('user_id', currentUser.id);
     if (saves) userSavedPosts = new Set(saves.map(s => s.post_id));
   }
 
-  function showAuthModal() {
-    document.getElementById('auth-modal')?.classList.add('open');
+  function showAuthModal(tab = 'signin') {
+    const modal = document.getElementById('auth-modal');
+    if (!modal) return;
+    
+    modal.classList.add('open');
+    
+    const targetTab = document.querySelector(`.auth-tab[data-tab="${tab}"]`);
+    if (targetTab) {
+      document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+      targetTab.classList.add('active');
+      
+      document.getElementById('signin-form').classList.toggle('hidden', tab !== 'signin');
+      document.getElementById('signup-form').classList.toggle('hidden', tab !== 'signup');
+    }
   }
 
   function hideAuthModal() {
     document.getElementById('auth-modal')?.classList.remove('open');
   }
+
+  // Слушатель смены состояния авторизации
+  supabase.auth.onAuthStateChange((event, session) => {
+    console.log('🔄 Auth state changed:', event, session?.user?.id);
+    
+    if (event === 'SIGNED_IN' && session) {
+      currentUser = session.user;
+      const state = getAuthState();
+      if (state && state.pendingVerification) {
+        clearAuthState();
+      }
+    } else if (event === 'SIGNED_OUT') {
+      currentUser = null;
+      userSavedPosts.clear();
+      clearAuthState();
+    }
+  });
 
   document.querySelectorAll('.auth-tab').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -209,6 +294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // ВХОД
   document.getElementById('signin-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('signin-email').value.trim();
@@ -232,7 +318,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      
       currentUser = data.user;
+      
+      const { data: profile } = await supabase
+        .from('profiles').select('username')
+        .eq('id', currentUser.id).single();
+      if (profile) currentUser.username = profile.username;
+      
       hideAuthModal();
       grecaptcha.reset(signinCaptchaWidget);
       showToast('Добро пожаловать!');
@@ -246,6 +339,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // РЕГИСТРАЦИЯ с автоматическим подтверждением email
   document.getElementById('signup-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = document.getElementById('signup-username').value.trim().toLowerCase();
@@ -272,6 +366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     errorEl.textContent = '';
 
     try {
+      // 1. Создаём пользователя
       const { data, error } = await supabase.auth.signUp({
         email, password,
         options: { data: { username } }
@@ -279,8 +374,44 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (error) throw error;
       if (!data.user) throw new Error('Не удалось создать пользователя');
 
-      await supabase.from('profiles').insert({ id: data.user.id, username });
-      currentUser = data.user;
+      // 2. Автоматически подтверждаем email через Edge Function
+      try {
+        await fetch(`${supabase.supabaseUrl}/functions/v1/auto-confirm-signup`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${supabase.supabaseKey}`
+          },
+          body: JSON.stringify({ userId: data.user.id })
+        });
+        console.log('✅ Email автоматически подтверждён');
+      } catch (confirmErr) {
+        console.warn('Не удалось подтвердить email автоматически:', confirmErr);
+      }
+
+      // 3. Создаём профиль
+      await supabase.from('profiles').upsert({ 
+        id: data.user.id, 
+        username 
+      });
+
+      // 4. Логиним пользователя
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        email, password
+      });
+
+      if (signInError) {
+        // Если не получилось войти — email не подтверждён
+        errorEl.textContent = 'Проверь почту для подтверждения аккаунта';
+        errorEl.style.color = 'var(--accent)';
+        grecaptcha.reset(signupCaptchaWidget);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Зарегистрироваться';
+        saveAuthState({ pendingVerification: true, email, username });
+        return;
+      }
+
+      currentUser = signInData.user;
       currentUser.username = username;
 
       hideAuthModal();
@@ -288,6 +419,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Аккаунт создан!');
       await loadUserData();
     } catch (error) {
+      console.error('Ошибка регистрации:', error);
       errorEl.textContent = translateAuthError(error);
       grecaptcha.reset(signupCaptchaWidget);
     } finally {
@@ -296,16 +428,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // ВЫХОД
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await supabase.auth.signOut();
       currentUser = null;
       userSavedPosts.clear();
+      clearAuthState();
       showToast('Вы вышли из аккаунта');
       document.querySelectorAll('.post').forEach(p => p.remove());
       storiesBar.innerHTML = '';
-      showAuthModal();
+      showAuthModal('signin');
     });
   }
 
@@ -589,7 +723,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const post = e.target.closest('.post');
     if (!post) return;
     if (!currentUser) {
-      showAuthModal();
+      showAuthModal('signin');
       return;
     }
 
@@ -671,7 +805,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!e.target.classList.contains('comment-form')) return;
     e.preventDefault();
     if (!currentUser) {
-      showAuthModal();
+      showAuthModal('signin');
       return;
     }
     
@@ -715,7 +849,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     openCreateBtn.addEventListener('click', (e) => {
       e.preventDefault();
       if (!currentUser) {
-        showAuthModal();
+        showAuthModal('signin');
         return;
       }
       createModal.classList.add('open');
@@ -740,7 +874,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     createForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!currentUser) {
-        showAuthModal();
+        showAuthModal('signin');
         return;
       }
       
@@ -804,7 +938,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
 
   // ============================================
-  // КАРУСЕЛЬ БАННЕРОВ (ИСПРАВЛЕННАЯ)
+  // КАРУСЕЛЬ БАННЕРОВ
   // ============================================
   const bannersTrack = document.getElementById('banners-track');
   if (bannersTrack) {
@@ -815,7 +949,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     let currentBanner = 0;
     let autoplayInterval;
 
-    // Создаём точки
     bannerCards.forEach((_, idx) => {
       const dot = document.createElement('button');
       dot.className = 'carousel-dot' + (idx === 0 ? ' active' : '');
@@ -828,11 +961,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     function updateUI() {
-      // Обновляем точки
       dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
         dot.classList.toggle('active', idx === currentBanner);
       });
-      // Обновляем кнопки
       prevBtn.disabled = currentBanner === 0;
       nextBtn.disabled = currentBanner === bannerCards.length - 1;
     }
@@ -840,25 +971,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     function goToBanner(index) {
       if (index < 0 || index >= bannerCards.length) return;
       currentBanner = index;
-      // Правильный сдвиг: 100% * индекс (каждый баннер = 100% ширины viewport)
       bannersTrack.style.transform = `translateX(-${currentBanner * 100}%)`;
       updateUI();
     }
 
     function nextBanner() {
-      if (currentBanner < bannerCards.length - 1) {
-        goToBanner(currentBanner + 1);
-      } else {
-        goToBanner(0); // Зацикливание
-      }
+      if (currentBanner < bannerCards.length - 1) goToBanner(currentBanner + 1);
+      else goToBanner(0);
     }
 
     function prevBanner() {
-      if (currentBanner > 0) {
-        goToBanner(currentBanner - 1);
-      } else {
-        goToBanner(bannerCards.length - 1);
-      }
+      if (currentBanner > 0) goToBanner(currentBanner - 1);
+      else goToBanner(bannerCards.length - 1);
     }
 
     prevBtn.addEventListener('click', () => { prevBanner(); resetAutoplay(); });
@@ -873,7 +997,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       startAutoplay();
     }
 
-    // Свайпы
     let touchStartX = 0;
     let touchEndX = 0;
 
@@ -894,9 +1017,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       else prevBanner();
     }
 
-    // Клавиатура
     document.addEventListener('keydown', (e) => {
-      if (!bannersTrack.offsetParent) return; // Скрыт
+      if (!bannersTrack.offsetParent) return;
       if (e.key === 'ArrowLeft') { prevBanner(); resetAutoplay(); }
       if (e.key === 'ArrowRight') { nextBanner(); resetAutoplay(); }
     });
