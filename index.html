@@ -7,28 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit" async defer></script>
   <link rel="stylesheet" href="style.css">
-  <link rel="manifest" href="manifest.json">
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js');
-    }
-  </script>
 </head>
 <body>
-  <!-- SPLASH-ЭКРАН -->
   <div class="splash-screen" id="splash-screen">
-    <video 
-      src="on_launch_anim.mp4" 
-      autoplay 
-      muted 
-      playsinline 
-      preload="auto"
-      disablepictureinpicture
-      controlslist="nodownload nofullscreen noremoteplayback"
-      x-webkit-airplay="deny"
-    ></video>
+    <video src="on_launch_anim.mp4" autoplay muted playsinline preload="auto" disablepictureinpicture></video>
   </div>
 
   <div class="app">
@@ -62,23 +45,16 @@
         <button id="clear-search">✕</button>
       </div>
 
-      <!-- Баннеры карусель -->
       <div class="banners-carousel stagger" style="--i:0">
-        <div class="banners-viewport" id="banners-viewport">
+        <div class="banners-viewport">
           <div class="banners-track" id="banners-track">
-            <a href="/banners/1.html" class="banner-card">
-              <img src="banner_1.png" alt="Баннер 1">
-            </a>
-            <a href="/banners/2.html" class="banner-card">
-              <img src="banner_2.png" alt="Баннер 2">
-            </a>
-            <a href="/banners/3.html" class="banner-card">
-              <img src="banner_3.png" alt="Баннер 3">
-            </a>
+            <a href="/banners/1.html" class="banner-card"><img src="banner_1.png" alt=""></a>
+            <a href="/banners/2.html" class="banner-card"><img src="banner_2.png" alt=""></a>
+            <a href="/banners/3.html" class="banner-card"><img src="banner_3.png" alt=""></a>
           </div>
         </div>
-        <button class="carousel-btn carousel-prev" id="carousel-prev" aria-label="Предыдущий">‹</button>
-        <button class="carousel-btn carousel-next" id="carousel-next" aria-label="Следующий">›</button>
+        <button class="carousel-btn carousel-prev" id="carousel-prev">‹</button>
+        <button class="carousel-btn carousel-next" id="carousel-next">›</button>
         <div class="carousel-dots" id="carousel-dots"></div>
       </div>
 
@@ -98,19 +74,61 @@
     </main>
   </div>
 
+  <!-- МОДАЛКА СОЗДАНИЯ ПОСТА -->
   <div class="fullscreen-create" id="create-modal">
     <div class="create-top">
       <span>Новая публикация</span>
       <button type="button" id="close-modal-btn">✕ Закрыть</button>
     </div>
     <form class="create-body" id="create-post-form">
-      <div class="preview-box" id="preview-box"><span>Предпросмотр фото</span></div>
+      <div class="upload-area" id="upload-area">
+        <div class="upload-placeholder" id="upload-placeholder">
+          <svg width="48" height="48" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/><path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/></svg>
+          <p>Перетащи фото или файлы сюда</p>
+          <small>Макс. 10МБ • Фото + до 3 файлов</small>
+          <input type="file" id="file-input" multiple accept="*/*" style="display:none">
+          <button type="button" class="choose-btn" id="choose-btn">Выбрать файлы</button>
+        </div>
+        <div class="upload-preview" id="upload-preview"></div>
+      </div>
       <div class="create-fields">
-        <input type="url" id="post-img-url" placeholder="Вставьте ссылку на изображение (https://...)" required>
-        <textarea id="post-caption" rows="4" placeholder="Напишите подпись или добавьте #теги..." required></textarea>
-        <button type="submit" class="primary">Опубликовать в ленту</button>
+        <textarea id="post-caption" rows="4" placeholder="Напишите подпись или добавьте #теги..."></textarea>
+        <div class="upload-info" id="upload-info"></div>
+        <button type="submit" class="primary" id="publish-btn">Опубликовать</button>
       </div>
     </form>
+  </div>
+
+  <!-- МОДАЛКА РЕПОСТА -->
+  <div class="share-modal" id="share-modal">
+    <div class="share-container">
+      <div class="share-header">
+        <span>Поделиться</span>
+        <button id="close-share-btn">✕</button>
+      </div>
+      <div class="share-grid">
+        <a class="share-btn" data-share="telegram" target="_blank" rel="noopener">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+          <span>Telegram</span>
+        </a>
+        <a class="share-btn" data-share="twitter" target="_blank" rel="noopener">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          <span>X / Twitter</span>
+        </a>
+        <a class="share-btn" data-share="vk" target="_blank" rel="noopener">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M15.684 0H8.316C1.592 0 0 1.592 0 8.316v7.368C0 22.408 1.592 24 8.316 24h7.368C22.408 24 24 22.408 24 15.684V8.316C24 1.592 22.391 0 15.684 0zm3.692 17.123h-1.744c-.66 0-.862-.525-2.049-1.714-1.033-1.01-1.49-1.135-1.744-1.135-.356 0-.458.102-.458.593v1.575c0 .424-.135.678-1.253.678-1.846 0-3.896-1.12-5.339-3.202-2.17-3.042-2.763-5.32-2.763-5.785 0-.254.102-.491.593-.491h1.744c.44 0 .61.203.78.678.849 2.49 2.27 4.673 2.862 4.673.22 0 .322-.102.322-.66V9.721c-.068-1.186-.695-1.287-.695-1.71 0-.204.17-.407.44-.407h2.744c.373 0 .508.203.508.644v3.473c0 .372.17.508.271.508.22 0 .407-.136.813-.542 1.253-1.406 2.15-3.574 2.15-3.574.119-.254.322-.491.763-.491h1.744c.525 0 .644.27.525.644-.22 1.017-2.354 4.031-2.354 4.031-.186.305-.254.44 0 .78.186.254.796.779 1.203 1.253.745.847 1.32 1.558 1.473 2.049.17.49-.085.744-.576.744z"/></svg>
+          <span>VK</span>
+        </a>
+        <a class="share-btn" data-share="whatsapp" target="_blank" rel="noopener">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+          <span>WhatsApp</span>
+        </a>
+        <button class="share-btn" data-share="copy">
+          <svg width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.499 2.499 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12A2.5 2.5 0 0 1 11 2.5"/></svg>
+          <span>Скопировать</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <div class="modal" id="story-modal">
@@ -124,7 +142,18 @@
     </div>
   </div>
 
-  <!-- Модалка авторизации -->
+  <!-- МОДАЛКА РЕДАКТИРОВАНИЯ КОММЕНТАРИЯ -->
+  <div class="edit-modal" id="edit-comment-modal">
+    <div class="edit-container">
+      <h3>Редактировать комментарий</h3>
+      <textarea id="edit-comment-text" rows="3"></textarea>
+      <div class="edit-actions">
+        <button class="cancel-btn" id="cancel-edit-btn">Отмена</button>
+        <button class="save-btn-edit" id="save-edit-btn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
   <div class="auth-modal" id="auth-modal">
     <div class="auth-container">
       <div class="auth-tabs">
@@ -142,7 +171,6 @@
           <label>Пароль</label>
           <input type="password" id="signin-password" placeholder="••••••••" required>
         </div>
-        <div id="signin-captcha"></div>
         <button type="submit" class="auth-submit">Войти</button>
         <div class="auth-error" id="signin-error"></div>
       </form>
@@ -161,9 +189,22 @@
           <label>Пароль</label>
           <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
         </div>
-        <div id="signup-captcha"></div>
         <button type="submit" class="auth-submit">Зарегистрироваться</button>
         <div class="auth-error" id="signup-error"></div>
+      </form>
+
+      <form class="auth-form hidden" id="verify-form">
+        <h2>Подтвердите Email</h2>
+        <p style="color: var(--muted); font-size: 14px; margin-bottom: 16px;">
+          Код отправлен на <strong id="verify-email"></strong>
+        </p>
+        <div class="form-field">
+          <label>Код подтверждения</label>
+          <input type="text" id="verify-code" placeholder="Введите код" required>
+        </div>
+        <button type="submit" class="auth-submit">Подтвердить</button>
+        <div class="auth-error" id="verify-error"></div>
+        <button type="button" class="resend-btn" id="resend-btn">Отправить код повторно</button>
       </form>
     </div>
   </div>
