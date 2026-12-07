@@ -51,6 +51,18 @@ body {
   height: 20vh;
   object-fit: contain;
   display: block;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.splash-screen video::-webkit-media-controls,
+.splash-screen video::-webkit-media-controls-enclosure,
+.splash-screen video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 /* ============================================ */
@@ -68,6 +80,17 @@ body {
   pointer-events: none;
   opacity: 0.9;
   animation: loaderPulse 1.2s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.loader-video::-webkit-media-controls,
+.loader-video::-webkit-media-controls-enclosure,
+.loader-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 @keyframes loaderPulse {
@@ -267,7 +290,7 @@ body {
 
 .carousel-btn {
   position: absolute;
-  top: calc(50% - 24px); /* Учитываем что точки снизу */
+  top: calc(50% - 24px);
   transform: translateY(-50%);
   background: #ffffff;
   border: 1px solid var(--border);
