@@ -9,12 +9,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit" async defer></script>
   <link rel="stylesheet" href="style.css">
-  <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <!-- SPLASH-ЭКРАН -->
   <div class="splash-screen" id="splash-screen">
-    <video src="on_launch_anim.mp4" autoplay muted playsinline loop></video>
+    <video 
+      src="on_launch_anim.mp4" 
+      autoplay 
+      muted 
+      playsinline 
+      preload="auto"
+      disablepictureinpicture
+      controlslist="nodownload nofullscreen noremoteplayback"
+      x-webkit-airplay="deny"
+    ></video>
   </div>
 
   <div class="app">
