@@ -18,33 +18,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function hideSplash() {
     splashScreen.classList.add('hide');
-    setTimeout(() => { if (splashScreen.parentNode) splashScreen.remove(); }, 500);
+    setTimeout(() => { if (splashScreen.parentNode) splashScreen.remove(); }, 600);
   }
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
   function forceVideoPlay() {
-    document.querySelectorAll('video').forEach(video => {
+    document.querySelectorAll('video').forEach(v => {
       try {
-        video.muted = true;
-        video.playsInline = true;
-        const playPromise = video.play();
-        if (playPromise !== undefined) playPromise.catch(() => {});
+        v.muted = true; v.playsInline = true;
+        v.setAttribute('playsinline', '');
+        v.play().catch(() => {});
       } catch (e) {}
     });
   }
   forceVideoPlay();
-  document.addEventListener('click', forceVideoPlay, { once: false });
-  document.addEventListener('touchstart', forceVideoPlay, { once: false });
+  document.addEventListener('click', forceVideoPlay);
+  document.addEventListener('touchstart', forceVideoPlay);
 
   const videoObserver = new MutationObserver((mutations) => {
     mutations.forEach(m => {
       m.addedNodes.forEach(node => {
         if (node.tagName === 'VIDEO') {
-          try { node.muted = true; node.playsInline = true; node.play().catch(() => {}); } catch (e) {}
+          try { node.muted = true; node.play().catch(() => {}); } catch (e) {}
         }
         if (node.nodeType === 1 && node.querySelectorAll) {
           node.querySelectorAll('video').forEach(v => {
-            try { v.muted = true; v.playsInline = true; v.play().catch(() => {}); } catch (e) {}
+            try { v.muted = true; v.play().catch(() => {}); } catch (e) {}
           });
         }
       });
@@ -53,7 +52,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   videoObserver.observe(document.body, { childList: true, subtree: true });
 
   if (!window.supabaseClient) {
-    console.error('❌ Supabase не инициализирован!');
     clearTimeout(splashTimeout);
     hideSplash();
     return;
@@ -63,21 +61,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function showLoader(container) {
     if (!container || container.querySelector('.loader-video')) return;
-    const prevPos = getComputedStyle(container).position;
-    if (prevPos === 'static') container.style.position = 'relative';
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
     const video = document.createElement('video');
     video.className = 'loader-video';
     video.src = 'loading_anim.mp4';
-    video.autoplay = true;
-    video.muted = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.setAttribute('preload', 'auto');
+    video.autoplay = true; video.muted = true; video.loop = true; video.playsInline = true;
     container.appendChild(video);
     try { video.play().catch(() => {}); } catch (e) {}
   }
-
   function hideLoader(container) {
     if (!container) return;
     const loader = container.querySelector('.loader-video');
@@ -91,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     el.classList.remove('click-pop');
     void el.offsetWidth;
     el.classList.add('click-pop');
-    setTimeout(() => el.classList.remove('click-pop'), 300);
+    setTimeout(() => el.classList.remove('click-pop'), 250);
   }
 
   const FILE_ICONS = {
@@ -125,35 +116,70 @@ document.addEventListener('DOMContentLoaded', async () => {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  function formatTime(seconds) {
-    if (!isFinite(seconds) || isNaN(seconds)) return '0:00';
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
+  function escapeHTML(str) {
+    return str.replace(/[&<>'"]/g, t => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[t]));
   }
 
-  const ICONS = {
-    heart: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143q.09.083.176.171a3 3 0 0 1 .176-.17c1.26-1.032 3.064-1.734 4.625-1.821 1.522-.085 2.869.423 3.68 1.3 1.115 1.202 1.4 2.978.353 5.07-1.047 2.092-3.119 4.432-6.319 6.727z"/></svg>',
-    heartFill: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>',
-    chat: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M2.678 11.894a1 1 0 0 1 .287.801 11 11 0 0 1-.398 2c1.395-.323 2.247-.697 2.634-.893a1 1 0 0 1 .71-.074A8 8 0 0 0 8 14c3.996 0 7-2.807 7-6s-3.004-6-7-6-7 2.808-7 6c0 1.468.617 2.83 1.678 3.894"/></svg>',
-    send: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11Z"/></svg>',
-    bookmark: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M2 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v13.5a.5.5 0 0 1-.777.416L8 13.101l-5.223 2.815A.5.5 0 0 1 2 15.5z"/></svg>',
-    bookmarkFill: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M2 2v13.5a.5.5 0 0 0 .74.439L8 13.069l5.26 2.87A.5.5 0 0 0 14 15.5V2a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2"/></svg>'
+  function translateAuthError(error) {
+    const msg = error.message || '';
+    if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль';
+    if (msg.includes('Email not confirmed')) return 'Email не подтверждён';
+    if (msg.includes('User already registered')) return 'Email уже зарегистрирован';
+    if (msg.includes('Password should be')) return 'Пароль минимум 6 символов';
+    if (msg.includes('duplicate key')) return 'Имя пользователя занято';
+    if (msg.includes('rate limit')) return 'Слишком много попыток';
+    return msg;
+  }
+
+  // reCAPTCHA
+  let signinCaptchaWidget = null;
+  let signupCaptchaWidget = null;
+  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g';
+  window.onRecaptchaLoad = function() {
+    const sc1 = document.getElementById('signin-captcha');
+    const sc2 = document.getElementById('signup-captcha');
+    if (sc1 && window.grecaptcha) {
+      try { signinCaptchaWidget = grecaptcha.render(sc1, { sitekey: RECAPTCHA_SITE_KEY, theme: 'light' }); } catch(e) {}
+    }
+    if (sc2 && window.grecaptcha) {
+      try { signupCaptchaWidget = grecaptcha.render(sc2, { sitekey: RECAPTCHA_SITE_KEY, theme: 'light' }); } catch(e) {}
+    }
   };
 
-  function hydrateIcons(root = document) {
-    root.querySelectorAll('.like-btn').forEach(b => {
-      if (!b.classList.contains('liked')) b.innerHTML = ICONS.heart;
-    });
-    root.querySelectorAll('.focus-comment-btn').forEach(b => (b.innerHTML = ICONS.chat));
-    root.querySelectorAll('.share-btn').forEach(b => {
-      if (!b.closest('.share-grid')) b.innerHTML = ICONS.send;
-    });
-    root.querySelectorAll('.save-btn').forEach(b => {
-      if (!b.classList.contains('saved')) b.innerHTML = ICONS.bookmark;
-    });
+  // ============================================
+  // SIDEBAR - ПЛАВАЮЩИЙ ИНДИКАТОР
+  // ============================================
+  const sidebarIndicator = document.getElementById('sidebar-indicator');
+  const sidebar = document.querySelector('.sidebar');
+
+  function updateSidebarIndicator() {
+    const activeLink = document.querySelector('.nav-item.active');
+    if (!activeLink || !sidebarIndicator) return;
+
+    const sidebarRect = sidebar.getBoundingClientRect();
+    const linkRect = activeLink.getBoundingClientRect();
+
+    // Вычисляем смещение относительно sidebar
+    const isMobile = window.innerWidth <= 768;
+    if (isMobile) {
+      const left = linkRect.left - sidebarRect.left + (linkRect.width - 50) / 2;
+      sidebarIndicator.style.left = left + 'px';
+      sidebarIndicator.style.top = '';
+    } else {
+      const top = linkRect.top - sidebarRect.top;
+      sidebarIndicator.style.top = top + 'px';
+    }
+    sidebarIndicator.classList.add('visible');
   }
 
+  window.addEventListener('resize', updateSidebarIndicator);
+  // Обновляем после загрузки шрифтов
+  setTimeout(updateSidebarIndicator, 100);
+  setTimeout(updateSidebarIndicator, 500);
+
+  // ============================================
+  // DOM
+  // ============================================
   const feed = document.getElementById('feed');
   const searchBar = document.getElementById('search-bar');
   const searchInput = document.getElementById('search-input');
@@ -173,48 +199,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
   }
 
-  // БЕЗ анимации — просто показываем элементы
-  function showTabElements(elements) {
-    elements.forEach(el => {
+  function triggerTabAnimation(elements) {
+    elements.forEach((el, idx) => {
       if (el.hidden) return;
-      el.classList.remove('stagger', 'tab-switch-anim');
-      el.style.opacity = '1';
+      el.classList.remove('stagger', 'tab-switch-anim', 'feed-enter');
+      el.style.opacity = '0';
+      void el.offsetWidth;
+      el.style.animationDelay = `${idx * 60}ms`;
+      el.classList.add('feed-enter');
     });
   }
-
-  function escapeHTML(str) {
-    if (!str) return '';
-    return String(str).replace(/[&<>'"]/g, tag => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;',
-      "'": '&#39;', '"': '&quot;'
-    }[tag]));
-  }
-
-  function translateAuthError(error) {
-    const msg = error.message || '';
-    if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль';
-    if (msg.includes('Email not confirmed')) return 'Email не подтверждён';
-    if (msg.includes('User already registered')) return 'Пользователь с таким email уже существует';
-    if (msg.includes('Password should be')) return 'Пароль должен быть минимум 6 символов';
-    if (msg.includes('duplicate key')) return 'Это имя пользователя уже занято';
-    if (msg.includes('rate limit')) return 'Слишком много попыток';
-    return msg;
-  }
-
-  let signinCaptchaWidget = null;
-  let signupCaptchaWidget = null;
-  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g';
-
-  window.onRecaptchaLoad = function() {
-    const signinContainer = document.getElementById('signin-captcha');
-    const signupContainer = document.getElementById('signup-captcha');
-    if (signinContainer && window.grecaptcha) {
-      try { signinCaptchaWidget = grecaptcha.render(signinContainer, { sitekey: RECAPTCHA_SITE_KEY, theme: 'light' }); } catch (e) {}
-    }
-    if (signupContainer && window.grecaptcha) {
-      try { signupCaptchaWidget = grecaptcha.render(signupContainer, { sitekey: RECAPTCHA_SITE_KEY, theme: 'light' }); } catch (e) {}
-    }
-  };
 
   // ============================================
   // AUTH
@@ -239,10 +233,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadUserData() {
     if (currentUser) {
       const { data: profile } = await supabase
-        .from('profiles')
-        .select('username, bio, avatar_url')
-        .eq('id', currentUser.id)
-        .single();
+        .from('profiles').select('username, bio, avatar_url')
+        .eq('id', currentUser.id).single();
       if (profile) {
         currentUser.username = profile.username;
         currentUser.bio = profile.bio || '';
@@ -253,7 +245,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     await loadPosts();
     await loadStories();
-    hydrateIcons();
     setupRealtimeSubscriptions();
   }
 
@@ -263,15 +254,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (saves) userSavedPosts = new Set(saves.map(s => s.post_id));
   }
 
+  function getAvatarUrl(name, url) {
+    if (url) return url;
+    return `https://ui-avatars.com/api/?background=a3e635&color=000&name=${encodeURIComponent(name || 'U')}`;
+  }
+
   function updateProfileUI() {
-    const usernameEl = document.getElementById('profile-username');
-    const bioEl = document.getElementById('profile-bio');
-    const avatarEl = document.getElementById('profile-avatar');
-    if (usernameEl && currentUser?.username) usernameEl.textContent = currentUser.username;
-    if (bioEl) bioEl.textContent = currentUser?.bio || 'Пока нет описания';
-    if (avatarEl) {
-      avatarEl.src = currentUser?.avatar_url || `https://ui-avatars.com/api/?background=0070f3&color=fff&name=${encodeURIComponent(currentUser?.username || 'U')}`;
-    }
+    const un = document.getElementById('profile-username');
+    const bio = document.getElementById('profile-bio');
+    const av = document.getElementById('profile-avatar');
+    if (un && currentUser?.username) un.textContent = currentUser.username;
+    if (bio) bio.textContent = currentUser?.bio || 'Пока нет описания';
+    if (av) av.src = getAvatarUrl(currentUser?.username, currentUser?.avatar_url);
   }
 
   function showAuthModal(tab = 'signin') {
@@ -287,10 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('verify-form').classList.add('hidden');
     }
   }
-
-  function hideAuthModal() {
-    document.getElementById('auth-modal')?.classList.remove('open');
-  }
+  function hideAuthModal() { document.getElementById('auth-modal')?.classList.remove('open'); }
 
   supabase.auth.onAuthStateChange(async (event, session) => {
     if (event === 'SIGNED_IN' && session) {
@@ -298,10 +289,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       clearAuthState();
       if (!currentUser.username) {
         const { data: profile } = await supabase
-          .from('profiles')
-          .select('username, bio, avatar_url')
-          .eq('id', currentUser.id)
-          .single();
+          .from('profiles').select('username, bio, avatar_url')
+          .eq('id', currentUser.id).single();
         if (profile) {
           currentUser.username = profile.username;
           currentUser.bio = profile.bio || '';
@@ -325,10 +314,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('signin-form').classList.toggle('hidden', target !== 'signin');
       document.getElementById('signup-form').classList.toggle('hidden', target !== 'signup');
       document.getElementById('verify-form').classList.add('hidden');
-      ['signin-error', 'signup-error', 'verify-error'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = '';
-      });
     });
   });
 
@@ -338,20 +323,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     const password = document.getElementById('signin-password').value;
     const errorEl = document.getElementById('signin-error');
     const submitBtn = e.target.querySelector('.auth-submit');
+
     let captchaToken = '';
     if (window.grecaptcha && signinCaptchaWidget !== null) {
-      try { captchaToken = grecaptcha.getResponse(signinCaptchaWidget); } catch (err) {}
+      try { captchaToken = grecaptcha.getResponse(signinCaptchaWidget); } catch(e) {}
     }
-    if (!captchaToken) { errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот'; return; }
+    if (!captchaToken) { errorEl.textContent = 'Подтвердите что вы не робот'; return; }
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Вход...';
     errorEl.textContent = '';
+
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       currentUser = data.user;
-      const { data: profile } = await supabase.from('profiles').select('username, bio, avatar_url').eq('id', currentUser.id).single();
+      const { data: profile } = await supabase
+        .from('profiles').select('username, bio, avatar_url')
+        .eq('id', currentUser.id).single();
       if (profile) {
         currentUser.username = profile.username;
         currentUser.bio = profile.bio || '';
@@ -377,16 +366,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const password = document.getElementById('signup-password').value;
     const errorEl = document.getElementById('signup-error');
     const submitBtn = e.target.querySelector('.auth-submit');
+
     let captchaToken = '';
     if (window.grecaptcha && signupCaptchaWidget !== null) {
-      try { captchaToken = grecaptcha.getResponse(signupCaptchaWidget); } catch (err) {}
+      try { captchaToken = grecaptcha.getResponse(signupCaptchaWidget); } catch(e) {}
     }
-    if (!captchaToken) { errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот'; return; }
-    if (username.length < 3) { errorEl.textContent = 'Имя пользователя должно быть минимум 3 символа'; return; }
+    if (!captchaToken) { errorEl.textContent = 'Подтвердите что вы не робот'; return; }
+    if (username.length < 3) { errorEl.textContent = 'Имя пользователя минимум 3 символа'; return; }
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Регистрация...';
     errorEl.textContent = '';
+
     try {
       const { data, error } = await supabase.auth.signUp({
         email, password,
@@ -399,7 +390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       window._pendingVerify = { email, password, username };
       saveAuthState({ pendingVerification: true, email, username });
       grecaptcha.reset(signupCaptchaWidget);
-      showToast('Код подтверждения отправлен на почту');
+      showToast('Код отправлен на почту');
     } catch (error) {
       errorEl.textContent = translateAuthError(error);
       grecaptcha.reset(signupCaptchaWidget);
@@ -415,10 +406,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const errorEl = document.getElementById('verify-error');
     const submitBtn = e.target.querySelector('.auth-submit');
     const pending = window._pendingVerify;
-    if (!pending) { errorEl.textContent = 'Сессия истекла, начните заново'; return; }
+    if (!pending) { errorEl.textContent = 'Сессия истекла'; return; }
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Проверка...';
+
     try {
       const { data, error } = await supabase.auth.verifyOtp({
         email: pending.email, token: code, type: 'email'
@@ -469,7 +461,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // ============================================
-  // POSTS
+  // ПОСТЫ
   // ============================================
   async function loadPosts() {
     showLoader(feed);
@@ -488,38 +480,66 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isLiked = post.likes && post.likes.some(like => like.user_id === currentUser?.id);
     const isSaved = userSavedPosts.has(post.id);
     const authorName = post.profiles?.username || post.user_id.substring(0, 8);
-    const authorAvatar = post.profiles?.avatar_url || `https://ui-avatars.com/api/?background=0070f3&color=fff&name=${encodeURIComponent(authorName)}`;
+    const authorAvatar = getAvatarUrl(authorName, post.profiles?.avatar_url);
     const files = (post.post_files || []).sort((a, b) => a.sort_order - b.sort_order);
-    const imageFile = files.find(f => f.file_type === 'image');
-    const audioFiles = files.filter(f => (f.mime_type || '').startsWith('audio/'));
-    const otherFiles = files.filter(f => f.file_type !== 'image' && !(f.mime_type || '').startsWith('audio/'));
+    const imageFiles = files.filter(f => f.file_type === 'image');
+    const audioFiles = files.filter(f => f.mime_type && f.mime_type.startsWith('audio/'));
+    const otherFiles = files.filter(f => f.file_type !== 'image' && !(f.mime_type && f.mime_type.startsWith('audio/')));
 
     const article = document.createElement('article');
-    article.className = 'post';
+    article.className = 'post feed-enter';
     article.dataset.postId = post.id;
     article.dataset.author = authorName;
+    article.dataset.authorId = post.user_id;
 
+    // Медиа карусель или одиночное фото
     let mediaHTML = '';
-    if (imageFile) {
+    if (imageFiles.length === 1) {
+      mediaHTML = `
+        <div class="media-wrap single-image">
+          <img src="${escapeHTML(imageFiles[0].file_url)}" alt="">
+          <svg class="big-heart" width="76" height="76" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>
+        </div>`;
+    } else if (imageFiles.length > 1) {
+      const indicators = imageFiles.map((_, i) =>
+        `<button class="media-dot${i===0?' active':''}" data-idx="${i}"></button>`
+      ).join('');
+      const images = imageFiles.map((f, i) =>
+        `<img src="${escapeHTML(f.file_url)}" class="${i===0?'active':'next'}" alt="">`
+      ).join('');
       mediaHTML = `
         <div class="media-wrap">
-          <img src="${escapeHTML(imageFile.file_url)}" alt="">
+          <div class="media-carousel" data-total="${imageFiles.length}" data-current="0">
+            ${images}
+            <button class="media-nav prev"><i class="bi bi-chevron-left"></i></button>
+            <button class="media-nav next"><i class="bi bi-chevron-right"></i></button>
+            <div class="media-indicators">${indicators}</div>
+          </div>
           <svg class="big-heart" width="76" height="76" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>
-        </div>
-      `;
+        </div>`;
     }
 
-    // Аудио-файлы — рендерим как кастомные плееры
-    let audioHTML = '';
+    // Аудио плееры
+    let audiosHTML = '';
     if (audioFiles.length > 0) {
-      audioHTML = `<div class="post-audio-list" style="padding: 0 16px 12px;">`;
-      audioFiles.forEach(audioFile => {
-        const playerHtml = renderAudioPlayerHTML(audioFile);
-        audioHTML += playerHtml;
-      });
-      audioHTML += `</div>`;
+      audiosHTML = audioFiles.map(f => `
+        <div class="audio-player" data-audio-url="${escapeHTML(f.file_url)}">
+          <canvas class="waves-canvas"></canvas>
+          <div class="audio-controls">
+            <button class="audio-play-btn" type="button"><i class="bi bi-play-fill"></i></button>
+            <div class="audio-info">
+              <div class="audio-title">${escapeHTML(f.file_name)}</div>
+              <div class="audio-time">0:00 / 0:00</div>
+            </div>
+            <div class="audio-progress">
+              <div class="audio-progress-bar"></div>
+            </div>
+          </div>
+        </div>
+      `).join('');
     }
 
+    // Прочие файлы
     let filesHTML = '';
     if (otherFiles.length > 0) {
       const gridClass = otherFiles.length === 1 ? 'grid-1' : otherFiles.length === 2 ? 'grid-2' : 'grid-3';
@@ -538,23 +558,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     article.innerHTML = `
       <header>
-        <div class="author-info">
+        <div class="author-info" data-user-id="${post.user_id}">
           <img src="${escapeHTML(authorAvatar)}" alt="">
           <span>${escapeHTML(authorName)}</span>
         </div>
         <button class="more-btn">•••</button>
       </header>
       ${mediaHTML}
-      ${audioHTML}
+      ${audiosHTML}
       ${filesHTML}
       <div class="content">
         <div class="actions">
           <div class="actions-left">
-            <button class="like-btn ${isLiked ? 'liked' : ''}"></button>
-            <button class="focus-comment-btn"></button>
-            <button class="share-btn"></button>
+            <button class="like-btn ${isLiked ? 'liked' : ''}"><i class="bi ${isLiked ? 'bi-heart-fill' : 'bi-heart'}"></i></button>
+            <button class="focus-comment-btn"><i class="bi bi-chat"></i></button>
+            <button class="share-btn"><i class="bi bi-send"></i></button>
           </div>
-          <button class="save-btn ${isSaved ? 'saved' : ''}"></button>
+          <button class="save-btn ${isSaved ? 'saved' : ''}"><i class="bi ${isSaved ? 'bi-bookmark-fill' : 'bi-bookmark'}"></i></button>
         </div>
         <div class="likes-count"><span>${likesCount}</span> отметок «Нравится»</div>
         ${post.caption ? `<p class="caption"><strong>${escapeHTML(authorName)}</strong> ${escapeHTML(post.caption)}</p>` : ''}
@@ -566,174 +586,237 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>
     `;
 
-    hydrateIcons(article);
-    if (isLiked) article.querySelector('.like-btn').innerHTML = ICONS.heartFill;
-    if (isSaved) article.querySelector('.save-btn').innerHTML = ICONS.bookmarkFill;
-
-    // Инициализируем кастомные аудиоплееры
-    initAudioPlayers(article, audioFiles);
-
+    // Комменты
     const commentsList = article.querySelector('.comments-list');
     if (post.comments) {
       post.comments.forEach(comment => {
-        const commentAuthor = comment.profiles?.username || comment.user_id.substring(0, 8);
+        const cName = comment.profiles?.username || comment.user_id.substring(0, 8);
         const isOwner = comment.user_id === currentUser?.id;
-        const commentEl = document.createElement('div');
-        commentEl.className = 'comment-item';
-        commentEl.dataset.commentId = comment.id;
-        commentEl.innerHTML = `
-          <span><strong>${escapeHTML(commentAuthor)}</strong> ${escapeHTML(comment.text)}</span>
+        const cEl = document.createElement('div');
+        cEl.className = 'comment-item';
+        cEl.dataset.commentId = comment.id;
+        cEl.innerHTML = `
+          <span><strong>${escapeHTML(cName)}</strong> ${escapeHTML(comment.text)}</span>
           ${isOwner ? `<div class="comment-actions">
             <button class="edit-comment">Изм.</button>
             <button class="del-comment">✕</button>
           </div>` : ''}
         `;
-        commentsList.appendChild(commentEl);
+        commentsList.appendChild(cEl);
       });
     }
 
     storiesBar.after(article);
+
+    // Инициализируем аудио плееры
+    article.querySelectorAll('.audio-player').forEach(initAudioPlayer);
+
+    // Инициализируем медиа карусель
+    const carousel = article.querySelector('.media-carousel');
+    if (carousel) initMediaCarousel(carousel);
   }
 
   // ============================================
-  // КАСТОМНЫЙ АУДИО-ПЛЕЕР
+  // АУДИО ПЛЕЕР С ВОЛНАМИ
   // ============================================
-  function renderAudioPlayerHTML(audioFile) {
-    const uniqueId = 'audio_' + audioFile.id + '_' + Date.now();
-    return `
-      <div class="audio-player" data-audio-id="${uniqueId}" data-audio-url="${escapeHTML(audioFile.file_url)}" data-audio-filename="${escapeHTML(audioFile.file_name)}">
-        <button class="audio-play-btn" type="button">
-          <i class="bi bi-play-fill"></i>
-        </button>
-        <div class="audio-info">
-          <div class="audio-meta">
-            <div class="audio-title">Загрузка...</div>
-            <div class="audio-artist">Чтение тегов</div>
-          </div>
-          <div class="audio-progress-wrap">
-            <span class="audio-time audio-current">0:00</span>
-            <div class="audio-progress">
-              <div class="audio-progress-fill"></div>
-            </div>
-            <span class="audio-time audio-duration">0:00</span>
-          </div>
-        </div>
-      </div>
-    `;
-  }
+  function initAudioPlayer(player) {
+    const url = player.dataset.audioUrl;
+    const audio = new Audio(url);
+    const playBtn = player.querySelector('.audio-play-btn');
+    const playIcon = playBtn.querySelector('i');
+    const timeEl = player.querySelector('.audio-time');
+    const progressBar = player.querySelector('.audio-progress-bar');
+    const progressWrap = player.querySelector('.audio-progress');
+    const canvas = player.querySelector('.waves-canvas');
+    const ctx = canvas.getContext('2d');
 
-  function initAudioPlayers(container, audioFiles) {
-    const players = container.querySelectorAll('.audio-player');
-    players.forEach(player => {
-      const audioUrl = player.dataset.audioUrl;
-      const fileName = player.dataset.audioFilename;
-      const audio = new Audio(audioUrl);
-      audio.preload = 'metadata';
+    let animFrame = null;
+    let isPlaying = false;
 
-      const playBtn = player.querySelector('.audio-play-btn');
-      const playIcon = playBtn.querySelector('i');
-      const titleEl = player.querySelector('.audio-title');
-      const artistEl = player.querySelector('.audio-artist');
-      const currentEl = player.querySelector('.audio-current');
-      const durationEl = player.querySelector('.audio-duration');
-      const progressWrap = player.querySelector('.audio-progress');
-      const progressFill = player.querySelector('.audio-progress-fill');
+    function formatTime(s) {
+      if (isNaN(s)) return '0:00';
+      const m = Math.floor(s / 60);
+      const sec = Math.floor(s % 60).toString().padStart(2, '0');
+      return `${m}:${sec}`;
+    }
 
-      // Устанавливаем название по умолчанию (имя файла без расширения)
-      const defaultTitle = fileName.replace(/\.[^/.]+$/, '');
-      titleEl.textContent = defaultTitle;
-      artistEl.textContent = '';
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth * 2;
+      canvas.height = canvas.offsetHeight * 2;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
 
-      // Читаем ID3 теги через jsmediatags
-      if (window.jsmediatags) {
-        try {
-          jsmediatags.read(audioUrl, {
-            onSuccess: function(tag) {
-              const tags = tag.tags || {};
-              const title = tags.title || defaultTitle;
-              const artist = tags.artist || '';
-              const album = tags.album || '';
+    // 5 волн с разными параметрами
+    const waves = [
+      { freq: 0.008, amp: 0.25, speed: 0.02, color: 'rgba(163, 230, 53, 0.35)' },   // bass - медленная большая
+      { freq: 0.014, amp: 0.20, speed: 0.03, color: 'rgba(132, 204, 22, 0.30)' },
+      { freq: 0.022, amp: 0.15, speed: 0.04, color: 'rgba(163, 230, 53, 0.25)' },   // mid
+      { freq: 0.035, amp: 0.10, speed: 0.06, color: 'rgba(190, 242, 100, 0.22)' },
+      { freq: 0.055, amp: 0.07, speed: 0.08, color: 'rgba(220, 252, 160, 0.20)' }   // high - быстрая маленькая
+    ];
+    let t = 0;
 
-              titleEl.textContent = title;
+    function drawWaves() {
+      if (!isPlaying) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
 
-              if (artist && album) {
-                artistEl.textContent = `${artist} • ${album}`;
-              } else if (artist) {
-                artistEl.textContent = artist;
-              } else if (album) {
-                artistEl.textContent = album;
-              } else {
-                artistEl.textContent = 'Неизвестный исполнитель';
-              }
-            },
-            onError: function() {
-              titleEl.textContent = defaultTitle;
-              artistEl.textContent = 'Неизвестный исполнитель';
-            }
-          });
-        } catch (e) {
-          titleEl.textContent = defaultTitle;
+      waves.forEach(wave => {
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 4) {
+          const y = h/2 + Math.sin(x * wave.freq + t * wave.speed * 60) * h * wave.amp;
+          ctx.lineTo(x, y);
         }
-      }
-
-      audio.addEventListener('loadedmetadata', () => {
-        durationEl.textContent = formatTime(audio.duration);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fillStyle = wave.color;
+        ctx.fill();
       });
 
-      audio.addEventListener('timeupdate', () => {
-        currentEl.textContent = formatTime(audio.currentTime);
-        if (audio.duration) {
-          const percent = (audio.currentTime / audio.duration) * 100;
-          progressFill.style.width = percent + '%';
-        }
-      });
+      t += 0.016;
+      animFrame = requestAnimationFrame(drawWaves);
+    }
 
-      audio.addEventListener('ended', () => {
-        playIcon.classList.remove('bi-pause-fill');
-        playIcon.classList.add('bi-play-fill');
-        progressFill.style.width = '0%';
-        currentEl.textContent = '0:00';
-      });
-
-      playBtn.addEventListener('click', () => {
-        // Ставим на паузу все другие плееры
-        document.querySelectorAll('.audio-player').forEach(otherPlayer => {
-          if (otherPlayer !== player) {
-            const otherIcon = otherPlayer.querySelector('.audio-play-btn i');
-            if (otherIcon.classList.contains('bi-pause-fill')) {
-              otherIcon.classList.remove('bi-pause-fill');
-              otherIcon.classList.add('bi-play-fill');
-            }
+    playBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isPlaying) {
+        audio.pause();
+      } else {
+        // Остановить другие плееры
+        document.querySelectorAll('.audio-player').forEach(p => {
+          if (p !== player && p._audio && !p._audio.paused) {
+            p._audio.pause();
+            p.classList.remove('playing');
+            p.querySelector('.audio-play-btn i').className = 'bi bi-play-fill';
+            p._isPlaying = false;
+            if (p._animFrame) cancelAnimationFrame(p._animFrame);
           }
         });
+        audio.play().catch(() => {});
+      }
+    });
 
-        if (audio.paused) {
-          audio.play().catch(() => {});
-          playIcon.classList.remove('bi-play-fill');
-          playIcon.classList.add('bi-pause-fill');
-        } else {
-          audio.pause();
-          playIcon.classList.remove('bi-pause-fill');
-          playIcon.classList.add('bi-play-fill');
-        }
-      });
+    audio.addEventListener('play', () => {
+      isPlaying = true;
+      player._isPlaying = true;
+      player.classList.add('playing');
+      playIcon.className = 'bi bi-pause-fill';
+      drawWaves();
+    });
 
-      progressWrap.addEventListener('click', (e) => {
-        if (!audio.duration) return;
-        const rect = progressWrap.getBoundingClientRect();
-        const percent = (e.clientX - rect.left) / rect.width;
-        audio.currentTime = percent * audio.duration;
+    audio.addEventListener('pause', () => {
+      isPlaying = false;
+      player._isPlaying = false;
+      player.classList.remove('playing');
+      playIcon.className = 'bi bi-play-fill';
+      if (animFrame) cancelAnimationFrame(animFrame);
+    });
+
+    audio.addEventListener('ended', () => {
+      isPlaying = false;
+      player._isPlaying = false;
+      player.classList.remove('playing');
+      playIcon.className = 'bi bi-play-fill';
+      progressBar.style.width = '0%';
+      if (animFrame) cancelAnimationFrame(animFrame);
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      timeEl.textContent = `0:00 / ${formatTime(audio.duration)}`;
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      timeEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+      if (audio.duration) {
+        progressBar.style.width = (audio.currentTime / audio.duration * 100) + '%';
+      }
+    });
+
+    progressWrap.addEventListener('click', (e) => {
+      const rect = progressWrap.getBoundingClientRect();
+      const pct = (e.clientX - rect.left) / rect.width;
+      if (audio.duration) audio.currentTime = pct * audio.duration;
+    });
+
+    player._audio = audio;
+  }
+
+  // ============================================
+  // МЕДИА КАРУСЕЛЬ (3D куб эффект)
+  // ============================================
+  function initMediaCarousel(carousel) {
+    const images = carousel.querySelectorAll('img');
+    const total = parseInt(carousel.dataset.total);
+    const prevBtn = carousel.querySelector('.media-nav.prev');
+    const nextBtn = carousel.querySelector('.media-nav.next');
+    const dots = carousel.querySelectorAll('.media-dot');
+    let current = 0;
+    let isAnimating = false;
+
+    function goTo(newIndex, direction = 'next') {
+      if (isAnimating || newIndex === current || newIndex < 0 || newIndex >= total) return;
+      isAnimating = true;
+
+      const curImg = images[current];
+      const newImg = images[newIndex];
+
+      // Подготовка новой картинки
+      newImg.classList.remove('prev', 'next', 'active');
+      newImg.classList.add(direction === 'next' ? 'next' : 'prev');
+
+      // Форсируем reflow
+      void newImg.offsetWidth;
+
+      // Анимация
+      curImg.classList.remove('active');
+      curImg.classList.add(direction === 'next' ? 'prev' : 'next');
+      newImg.classList.remove('prev', 'next');
+      newImg.classList.add('active');
+
+      dots.forEach((d, i) => d.classList.toggle('active', i === newIndex));
+      current = newIndex;
+      carousel.dataset.current = current;
+
+      setTimeout(() => { isAnimating = false; }, 700);
+    }
+
+    prevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goTo(current - 1, 'prev');
+    });
+    nextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goTo(current + 1, 'next');
+    });
+
+    dots.forEach((dot, i) => {
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goTo(i, i > current ? 'next' : 'prev');
       });
     });
+
+    // Свайпы
+    let touchStartX = 0;
+    carousel.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    carousel.addEventListener('touchend', (e) => {
+      const diff = touchStartX - e.changedTouches[0].screenX;
+      if (Math.abs(diff) < 40) return;
+      if (diff > 0) goTo(current + 1, 'next');
+      else goTo(current - 1, 'prev');
+    }, { passive: true });
   }
 
   async function loadStories() {
     showLoader(storiesBar);
     const { data: stories } = await supabase
-      .from('stories')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(10);
+      .from('stories').select('*')
+      .order('created_at', { ascending: false }).limit(10);
     hideLoader(storiesBar);
     storiesBar.innerHTML = '';
     (stories || []).forEach(story => {
@@ -752,8 +835,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const { data: post } = await supabase
             .from('posts')
             .select(`*, profiles (username, avatar_url), likes (user_id), comments (*), post_files (*)`)
-            .eq('id', payload.new.id)
-            .single();
+            .eq('id', payload.new.id).single();
           if (post) renderPost(post);
         } else if (payload.eventType === 'DELETE') {
           const postEl = document.querySelector(`[data-post-id="${payload.old.id}"]`);
@@ -783,104 +865,187 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!postEl) return;
         const commentsList = postEl.querySelector('.comments-list');
         if (payload.eventType === 'INSERT') {
-          let commentAuthor = payload.new.user_id.substring(0, 8);
+          let cAuthor = payload.new.user_id.substring(0, 8);
           const { data: profile } = await supabase.from('profiles').select('username').eq('id', payload.new.user_id).single();
-          if (profile) commentAuthor = profile.username;
+          if (profile) cAuthor = profile.username;
           const isOwner = payload.new.user_id === currentUser?.id;
-          const commentEl = document.createElement('div');
-          commentEl.className = 'comment-item';
-          commentEl.dataset.commentId = payload.new.id;
-          commentEl.innerHTML = `
-            <span><strong>${escapeHTML(commentAuthor)}</strong> ${escapeHTML(payload.new.text)}</span>
+          const cEl = document.createElement('div');
+          cEl.className = 'comment-item';
+          cEl.dataset.commentId = payload.new.id;
+          cEl.innerHTML = `
+            <span><strong>${escapeHTML(cAuthor)}</strong> ${escapeHTML(payload.new.text)}</span>
             ${isOwner ? `<div class="comment-actions">
               <button class="edit-comment">Изм.</button>
               <button class="del-comment">✕</button>
-            </div>` : ''}
-          `;
-          commentsList.appendChild(commentEl);
+            </div>` : ''}`;
+          commentsList.appendChild(cEl);
         } else if (payload.eventType === 'UPDATE') {
-          const commentEl = commentsList.querySelector(`[data-comment-id="${payload.new.id}"]`);
-          if (commentEl) {
-            const span = commentEl.querySelector('span');
+          const cEl = commentsList.querySelector(`[data-comment-id="${payload.new.id}"]`);
+          if (cEl) {
+            const span = cEl.querySelector('span');
             const strong = span.querySelector('strong');
-            if (strong) {
-              span.innerHTML = `<strong>${strong.textContent}</strong> ${escapeHTML(payload.new.text)}`;
-            }
+            if (strong) span.innerHTML = `<strong>${strong.textContent}</strong> ${escapeHTML(payload.new.text)}`;
           }
         } else if (payload.eventType === 'DELETE') {
-          const commentEl = commentsList.querySelector(`[data-comment-id="${payload.old.id}"]`);
-          if (commentEl) commentEl.remove();
+          const cEl = commentsList.querySelector(`[data-comment-id="${payload.old.id}"]`);
+          if (cEl) cEl.remove();
         }
       })
       .subscribe();
   }
 
   // ============================================
-  // NAVIGATION (БЕЗ анимации при переключении)
+  // ПРОСМОТР ЧУЖОГО ПРОФИЛЯ
+  // ============================================
+  const profileModal = document.getElementById('profile-modal');
+  const pmAvatar = document.getElementById('pm-avatar');
+  const pmUsername = document.getElementById('pm-username');
+  const pmBio = document.getElementById('pm-bio');
+  const pmGrid = document.getElementById('pm-grid');
+
+  async function openProfileModal(userId) {
+    if (!profileModal) return;
+    // Загружаем данные
+    const { data: profile } = await supabase
+      .from('profiles').select('username, bio, avatar_url')
+      .eq('id', userId).single();
+
+    if (!profile) return;
+
+    pmAvatar.src = getAvatarUrl(profile.username, profile.avatar_url);
+    pmUsername.textContent = profile.username;
+    pmBio.textContent = profile.bio || 'Нет описания';
+    pmGrid.innerHTML = '';
+
+    // Загружаем посты юзера
+    const { data: posts } = await supabase
+      .from('posts')
+      .select('id, post_files (file_url, file_type)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    (posts || []).forEach(p => {
+      const img = (p.post_files || []).find(f => f.file_type === 'image');
+      if (img) {
+        const imgEl = document.createElement('img');
+        imgEl.src = img.file_url;
+        pmGrid.appendChild(imgEl);
+      }
+    });
+
+    profileModal.classList.add('open');
+  }
+
+  document.getElementById('close-profile-modal').addEventListener('click', () => {
+    profileModal.classList.remove('open');
+  });
+  profileModal.addEventListener('click', (e) => {
+    if (e.target === profileModal) profileModal.classList.remove('open');
+  });
+
+  // Клик по аватару/юзернейму в посте
+  feed.addEventListener('click', (e) => {
+    const authorInfo = e.target.closest('.author-info');
+    if (authorInfo && authorInfo.dataset.userId) {
+      openProfileModal(authorInfo.dataset.userId);
+      return;
+    }
+  });
+
+  // Клик по аватару в своём профиле
+  document.getElementById('profile-avatar').addEventListener('click', () => {
+    if (currentUser) openProfileModal(currentUser.id);
+  });
+
+  // ============================================
+  // NAVIGATION
   // ============================================
   document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
-      animateClick(link);
       const tab = link.dataset.tab;
 
-      if (!currentUser && (tab === 'saved' || tab === 'profile')) {
+      if (tab === 'saved' && !currentUser) {
         showAuthModal('signin');
-        showToast('Войдите, чтобы использовать эту функцию');
+        showToast('Войдите для использования');
+        return;
+      }
+      if (tab === 'profile' && !currentUser) {
+        showAuthModal('signin');
+        showToast('Войдите для использования');
         return;
       }
 
+      animateClick(link);
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       link.classList.add('active');
 
+      // Обновляем индикатор
+      setTimeout(updateSidebarIndicator, 10);
+
       const posts = Array.from(document.querySelectorAll('.post'));
       const bannersCarousel = document.querySelector('.banners-carousel');
+      const contentElements = [searchBar, storiesBar, profileView, bannersCarousel, ...posts].filter(el => el && !el.hidden);
 
-      searchBar.hidden = true;
-      profileView.hidden = true;
-      storiesBar.hidden = false;
-      if (bannersCarousel) bannersCarousel.hidden = false;
-      posts.forEach(p => (p.hidden = false));
+      contentElements.forEach(el => {
+        el.style.transition = 'opacity 0.2s, filter 0.2s';
+        el.style.opacity = '0';
+        el.style.filter = 'blur(10px)';
+      });
 
-      if (tab === 'search') {
-        searchBar.hidden = false;
-        searchInput.focus();
-        showTabElements([searchBar, bannersCarousel, storiesBar, ...posts].filter(Boolean));
-      } else if (tab === 'saved') {
-        storiesBar.hidden = true;
-        if (bannersCarousel) bannersCarousel.hidden = true;
-        let count = 0;
-        posts.forEach(p => {
-          const isSaved = userSavedPosts.has(p.dataset.postId);
-          p.hidden = !isSaved;
-          if (isSaved) count++;
+      setTimeout(() => {
+        contentElements.forEach(el => {
+          el.style.opacity = '1';
+          el.style.filter = '';
+          el.style.transition = '';
         });
-        if (!count) showToast('В избранном пока пусто');
-        showTabElements(posts);
-      } else if (tab === 'profile') {
-        storiesBar.hidden = true;
-        if (bannersCarousel) bannersCarousel.hidden = true;
-        posts.forEach(p => (p.hidden = true));
-        profileGrid.innerHTML = '';
-        document.querySelectorAll('.post .media-wrap img').forEach(img => {
-          const thumb = document.createElement('img');
-          thumb.src = img.src;
-          profileGrid.appendChild(thumb);
-        });
-        profileView.hidden = false;
-        showTabElements([profileView]);
-      } else {
-        showTabElements([bannersCarousel, storiesBar, ...posts].filter(Boolean));
-      }
+
+        searchBar.hidden = true;
+        profileView.hidden = true;
+        storiesBar.hidden = false;
+        if (bannersCarousel) bannersCarousel.hidden = false;
+        posts.forEach(p => (p.hidden = false));
+
+        if (tab === 'search') {
+          searchBar.hidden = false;
+          searchInput.focus();
+          triggerTabAnimation([searchBar, bannersCarousel, storiesBar, ...posts].filter(Boolean));
+        } else if (tab === 'saved') {
+          storiesBar.hidden = true;
+          if (bannersCarousel) bannersCarousel.hidden = true;
+          let count = 0;
+          posts.forEach(p => {
+            const isSaved = userSavedPosts.has(p.dataset.postId);
+            p.hidden = !isSaved;
+            if (isSaved) count++;
+          });
+          if (!count) showToast('В избранном пока пусто');
+          triggerTabAnimation(posts);
+        } else if (tab === 'profile') {
+          storiesBar.hidden = true;
+          if (bannersCarousel) bannersCarousel.hidden = true;
+          posts.forEach(p => (p.hidden = true));
+          profileGrid.innerHTML = '';
+          document.querySelectorAll('.post .media-wrap img.active, .post .media-wrap.single-image img').forEach(img => {
+            const thumb = document.createElement('img');
+            thumb.src = img.src;
+            profileGrid.appendChild(thumb);
+          });
+          profileView.hidden = false;
+          triggerTabAnimation([profileView]);
+        } else {
+          triggerTabAnimation([bannersCarousel, storiesBar, ...posts].filter(Boolean));
+        }
+      }, 150);
     });
   });
 
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.toLowerCase().trim();
     document.querySelectorAll('.post').forEach(post => {
-      const captionEl = post.querySelector('.caption');
+      const cap = post.querySelector('.caption');
       const match = post.dataset.author.toLowerCase().includes(q) ||
-                    (captionEl && captionEl.textContent.toLowerCase().includes(q));
+                    (cap && cap.textContent.toLowerCase().includes(q));
       post.hidden = !match;
     });
   });
@@ -931,20 +1096,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const editComment = e.target.closest('.edit-comment');
     if (editComment) {
-      const commentItem = editComment.closest('.comment-item');
-      const commentId = commentItem.dataset.commentId;
-      const span = commentItem.querySelector('span');
+      const cItem = editComment.closest('.comment-item');
+      const span = cItem.querySelector('span');
       const strong = span.querySelector('strong');
-      const authorName = strong ? strong.textContent : '';
-      const text = span.textContent.replace(authorName, '').trim();
-      openEditCommentModal(commentId, text);
+      const text = span.textContent.replace(strong ? strong.textContent : '', '').trim();
+      openEditCommentModal(cItem.dataset.commentId, text);
       return;
     }
 
     const delComment = e.target.closest('.del-comment');
     if (delComment) {
-      const commentId = delComment.closest('.comment-item').dataset.commentId;
-      await deleteComment(commentId, delComment.closest('.comment-item'));
+      await deleteComment(delComment.closest('.comment-item').dataset.commentId, delComment.closest('.comment-item'));
       return;
     }
   });
@@ -953,50 +1115,54 @@ document.addEventListener('DOMContentLoaded', async () => {
     const wrap = e.target.closest('.media-wrap');
     if (!wrap) return;
     const post = wrap.closest('.post');
-    const likeBtn = post.querySelector('.like-btn');
     if (!currentUser) { showAuthModal('signin'); return; }
+    const likeBtn = post.querySelector('.like-btn');
     if (!likeBtn.classList.contains('liked')) {
       await toggleLike(post.dataset.postId, post);
     }
     const heart = wrap.querySelector('.big-heart');
-    heart.classList.add('pop');
-    setTimeout(() => heart.classList.remove('pop'), 800);
+    if (heart) {
+      heart.classList.add('pop');
+      setTimeout(() => heart.classList.remove('pop'), 900);
+    }
   });
 
   async function toggleLike(postId, postEl) {
     const btn = postEl.querySelector('.like-btn');
+    const icon = btn.querySelector('i');
     const isLiked = btn.classList.contains('liked');
     if (isLiked) {
       await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', currentUser.id);
       btn.classList.remove('liked');
-      btn.innerHTML = ICONS.heart;
+      icon.className = 'bi bi-heart';
     } else {
       await supabase.from('likes').insert({ post_id: postId, user_id: currentUser.id });
       btn.classList.add('liked');
-      btn.innerHTML = ICONS.heartFill;
+      icon.className = 'bi bi-heart-fill';
     }
   }
 
   async function toggleSave(postId, saveBtn) {
+    const icon = saveBtn.querySelector('i');
     const isSaved = userSavedPosts.has(postId);
     if (isSaved) {
       await supabase.from('saves').delete().eq('post_id', postId).eq('user_id', currentUser.id);
       userSavedPosts.delete(postId);
       saveBtn.classList.remove('saved');
-      saveBtn.innerHTML = ICONS.bookmark;
+      icon.className = 'bi bi-bookmark';
       showToast('Удалено из избранного');
     } else {
       await supabase.from('saves').insert({ post_id: postId, user_id: currentUser.id });
       userSavedPosts.add(postId);
       saveBtn.classList.add('saved');
-      saveBtn.innerHTML = ICONS.bookmarkFill;
+      icon.className = 'bi bi-bookmark-fill';
       showToast('Сохранено в избранное');
     }
   }
 
-  async function deleteComment(commentId, commentEl) {
-    const { error } = await supabase.from('comments').delete().eq('id', commentId);
-    if (!error) commentEl.remove();
+  async function deleteComment(id, el) {
+    const { error } = await supabase.from('comments').delete().eq('id', id);
+    if (!error) el.remove();
   }
 
   feed.addEventListener('submit', async (e) => {
@@ -1007,60 +1173,53 @@ document.addEventListener('DOMContentLoaded', async () => {
     const text = input.value.trim();
     if (!text) return;
     const post = e.target.closest('.post');
-    const contentEl = post.querySelector('.content');
-    showLoader(contentEl);
+    showLoader(post.querySelector('.content'));
     const { error } = await supabase.from('comments').insert({
-      post_id: post.dataset.postId,
-      user_id: currentUser.id,
-      text
+      post_id: post.dataset.postId, user_id: currentUser.id, text
     });
-    hideLoader(contentEl);
+    hideLoader(post.querySelector('.content'));
     if (!error) input.value = '';
-    else showToast('Ошибка добавления комментария');
+    else showToast('Ошибка комментария');
   });
 
   // EDIT COMMENT
   const editCommentModal = document.getElementById('edit-comment-modal');
   const editCommentText = document.getElementById('edit-comment-text');
-  let currentEditCommentId = null;
+  let currentEditId = null;
 
-  function openEditCommentModal(commentId, text) {
-    currentEditCommentId = commentId;
+  function openEditCommentModal(id, text) {
+    currentEditId = id;
     editCommentText.value = text;
     editCommentModal.classList.add('open');
     editCommentText.focus();
   }
-
   document.getElementById('cancel-edit-btn').addEventListener('click', () => {
     editCommentModal.classList.remove('open');
-    currentEditCommentId = null;
+    currentEditId = null;
   });
-
   document.getElementById('save-edit-btn').addEventListener('click', async () => {
-    if (!currentEditCommentId) return;
+    if (!currentEditId) return;
     const text = editCommentText.value.trim();
     if (!text) return;
     const btn = document.getElementById('save-edit-btn');
     btn.disabled = true;
-    btn.textContent = 'Сохранение...';
-    const { error } = await supabase.from('comments').update({ text }).eq('id', currentEditCommentId);
+    const { error } = await supabase.from('comments').update({ text }).eq('id', currentEditId);
     if (!error) {
       editCommentModal.classList.remove('open');
-      currentEditCommentId = null;
+      currentEditId = null;
       showToast('Комментарий обновлён');
     } else {
       showToast('Ошибка обновления');
     }
     btn.disabled = false;
-    btn.textContent = 'Сохранить';
   });
 
   // SHARE
   const shareModal = document.getElementById('share-modal');
-  let currentSharePostId = null;
+  let currentShareId = null;
 
   function openShareModal(postId) {
-    currentSharePostId = postId;
+    currentShareId = postId;
     shareModal.classList.add('open');
     const shareUrl = `${window.location.origin}${window.location.pathname}?post=${postId}`;
     const shareText = 'Посмотри пост в Codify!';
@@ -1070,29 +1229,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       let url = '';
       if (type === 'telegram') url = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
       else if (type === 'twitter') url = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
-      else if (type === 'vk') url = `https://vk.com/share.php?url=${encodeURIComponent(shareUrl)}`;
       else if (type === 'whatsapp') url = `https://wa.me/?text=${encodeURIComponent(shareText + ' ' + shareUrl)}`;
       btn.href = url;
     });
   }
 
-  document.getElementById('close-share-btn').addEventListener('click', () => {
-    shareModal.classList.remove('open');
-  });
-  shareModal.addEventListener('click', (e) => {
-    if (e.target === shareModal) shareModal.classList.remove('open');
-  });
+  document.getElementById('close-share-btn').addEventListener('click', () => shareModal.classList.remove('open'));
+  shareModal.addEventListener('click', (e) => { if (e.target === shareModal) shareModal.classList.remove('open'); });
 
   shareModal.querySelectorAll('.share-btn[data-share="copy"]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const shareUrl = `${window.location.origin}${window.location.pathname}?post=${currentSharePostId}`;
+      const url = `${window.location.origin}${window.location.pathname}?post=${currentShareId}`;
       try {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(url);
         showToast('Ссылка скопирована');
         shareModal.classList.remove('open');
-      } catch (err) {
-        showToast('Не удалось скопировать');
-      }
+      } catch (err) { showToast('Не удалось скопировать'); }
     });
   });
 
@@ -1111,7 +1263,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('edit-username').value = currentUser.username || '';
     bioTextarea.value = currentUser.bio || '';
     updateBioCounter();
-    avatarPreviewImg.src = currentUser.avatar_url || `https://ui-avatars.com/api/?background=0070f3&color=fff&name=${encodeURIComponent(currentUser.username || 'U')}`;
+    avatarPreviewImg.src = getAvatarUrl(currentUser.username, currentUser.avatar_url);
     newAvatarFile = null;
     editErrorEl.textContent = '';
     editProfileModal.classList.add('open');
@@ -1121,12 +1273,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     editProfileModal.classList.remove('open');
     newAvatarFile = null;
   }
-
   document.getElementById('close-edit-profile-btn').addEventListener('click', closeEditProfileModal);
   document.getElementById('cancel-edit-profile-btn').addEventListener('click', closeEditProfileModal);
-  editProfileModal.addEventListener('click', (e) => {
-    if (e.target === editProfileModal) closeEditProfileModal();
-  });
+  editProfileModal.addEventListener('click', (e) => { if (e.target === editProfileModal) closeEditProfileModal(); });
 
   bioTextarea.addEventListener('input', updateBioCounter);
   function updateBioCounter() {
@@ -1138,8 +1287,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   avatarInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { editErrorEl.textContent = 'Аватар не должен превышать 5МБ'; return; }
-    if (!file.type.startsWith('image/')) { editErrorEl.textContent = 'Можно загружать только изображения'; return; }
+    if (file.size > 5 * 1024 * 1024) { editErrorEl.textContent = 'Максимум 5МБ'; return; }
+    if (!file.type.startsWith('image/')) { editErrorEl.textContent = 'Только изображения'; return; }
     newAvatarFile = file;
     const reader = new FileReader();
     reader.onload = (ev) => { avatarPreviewImg.src = ev.target.result; };
@@ -1152,8 +1301,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!currentUser) return;
     const newUsername = document.getElementById('edit-username').value.trim().toLowerCase();
     const newBio = bioTextarea.value.trim();
-
-    if (newUsername.length < 3) { editErrorEl.textContent = 'Имя пользователя должно быть минимум 3 символа'; return; }
+    if (newUsername.length < 3) { editErrorEl.textContent = 'Минимум 3 символа'; return; }
 
     const submitBtn = editProfileForm.querySelector('.save-btn-edit');
     submitBtn.disabled = true;
@@ -1169,77 +1317,39 @@ document.addEventListener('DOMContentLoaded', async () => {
           const oldPath = currentUser.avatar_url.split('/avatars/')[1];
           if (oldPath) await supabase.storage.from('avatars').remove([oldPath]);
         }
-        const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, newAvatarFile, { upsert: true });
-        if (uploadError) throw uploadError;
+        const { error } = await supabase.storage.from('avatars').upload(filePath, newAvatarFile, { upsert: true });
+        if (error) throw error;
         const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
         avatarUrl = urlData.publicUrl;
       }
 
       if (newUsername !== currentUser.username) {
         const { data: existing } = await supabase.from('profiles').select('id').eq('username', newUsername).maybeSingle();
-        if (existing) { editErrorEl.textContent = 'Это имя пользователя уже занято'; return; }
+        if (existing) { editErrorEl.textContent = 'Имя занято'; return; }
       }
 
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ username: newUsername, bio: newBio, avatar_url: avatarUrl })
-        .eq('id', currentUser.id);
-      if (updateError) throw updateError;
+      const { error } = await supabase.from('profiles').update({
+        username: newUsername, bio: newBio, avatar_url: avatarUrl
+      }).eq('id', currentUser.id);
+      if (error) throw error;
 
       currentUser.username = newUsername;
       currentUser.bio = newBio;
       currentUser.avatar_url = avatarUrl;
-
       updateProfileUI();
       closeEditProfileModal();
       showToast('Профиль обновлён');
       await loadPosts();
     } catch (error) {
-      editErrorEl.textContent = error.message || 'Ошибка сохранения';
+      editErrorEl.textContent = error.message || 'Ошибка';
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = 'Сохранить';
     }
   });
 
-  // ============================================
-  // СОЗДАНИЕ — ВЫБОР МЕЖДУ ПОСТОМ И ИСТОРИЕЙ
-  // ============================================
-  const createChoiceModal = document.getElementById('create-choice-modal');
-  const createModal = document.getElementById('create-modal');
-  const storyCreateModal = document.getElementById('story-create-modal');
-
-  document.getElementById('open-create-btn').addEventListener('click', (e) => {
-    e.preventDefault();
-    if (!currentUser) {
-      showAuthModal('signin');
-      showToast('Войдите, чтобы создавать контент');
-      return;
-    }
-    createChoiceModal.classList.add('open');
-  });
-
-  document.getElementById('close-choice-btn').addEventListener('click', () => {
-    createChoiceModal.classList.remove('open');
-  });
-
-  createChoiceModal.addEventListener('click', (e) => {
-    if (e.target === createChoiceModal) createChoiceModal.classList.remove('open');
-  });
-
-  document.getElementById('choice-post-btn').addEventListener('click', () => {
-    createChoiceModal.classList.remove('open');
-    createModal.classList.add('open');
-  });
-
-  document.getElementById('choice-story-btn').addEventListener('click', () => {
-    createChoiceModal.classList.remove('open');
-    storyCreateModal.classList.add('open');
-  });
-
-  // ============================================
   // CREATE POST
-  // ============================================
+  const createModal = document.getElementById('create-modal');
   const createForm = document.getElementById('create-post-form');
   const uploadArea = document.getElementById('upload-area');
   const uploadPlaceholder = document.getElementById('upload-placeholder');
@@ -1253,24 +1363,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   let selectedImage = null;
   let selectedFiles = [];
 
+  document.getElementById('open-create-btn').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!currentUser) { showAuthModal('signin'); showToast('Войдите для создания'); return; }
+    createModal.classList.add('open');
+  });
+
   document.getElementById('close-modal-btn').addEventListener('click', () => {
     createModal.classList.remove('open');
     resetUpload();
   });
 
-  chooseBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    fileInput.click();
-  });
+  chooseBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
   uploadPlaceholder.addEventListener('click', () => fileInput.click());
 
-  uploadArea.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    uploadArea.classList.add('drag-over');
-  });
-  uploadArea.addEventListener('dragleave', () => {
-    uploadArea.classList.remove('drag-over');
-  });
+  uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+  uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
   uploadArea.addEventListener('drop', (e) => {
     e.preventDefault();
     uploadArea.classList.remove('drag-over');
@@ -1290,11 +1398,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         uploadInfo.classList.add('error');
         continue;
       }
-      if (file.type.startsWith('image/') && !selectedImage) {
-        selectedImage = file;
-      } else if (selectedFiles.length < MAX_EXTRA_FILES) {
-        selectedFiles.push(file);
-      } else {
+      if (file.type.startsWith('image/') && !selectedImage) selectedImage = file;
+      else if (selectedFiles.length < MAX_EXTRA_FILES) selectedFiles.push(file);
+      else {
         uploadInfo.textContent = `Максимум 1 фото + ${MAX_EXTRA_FILES} файла`;
         uploadInfo.classList.add('error');
       }
@@ -1318,7 +1424,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       reader.onload = (e) => {
         const item = document.createElement('div');
         item.className = 'preview-item image-preview';
-        item.innerHTML = `<img src="${e.target.result}" alt=""><button type="button" class="remove-preview">✕</button>`;
+        item.innerHTML = `<img src="${e.target.result}" alt=""><button type="button" class="remove-preview"><i class="bi bi-x"></i></button>`;
         uploadPreview.appendChild(item);
         item.querySelector('.remove-preview').addEventListener('click', (ev) => {
           ev.stopPropagation();
@@ -1338,7 +1444,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="file-name">${escapeHTML(file.name)}</div>
           <div class="file-size">${formatFileSize(file.size)}</div>
         </div>
-        <button type="button" class="remove-preview">✕</button>
+        <button type="button" class="remove-preview"><i class="bi bi-x"></i></button>
       `;
       uploadPreview.appendChild(item);
       item.querySelector('.remove-preview').addEventListener('click', (ev) => {
@@ -1348,8 +1454,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         updatePublishButton();
       });
     });
-    const count = selectedFiles.length;
-    uploadInfo.textContent = count > 0 ? `Файлов: ${count} / ${MAX_EXTRA_FILES}` : '';
+    uploadInfo.textContent = selectedFiles.length > 0 ? `Файлов: ${selectedFiles.length} / ${MAX_EXTRA_FILES}` : '';
   }
 
   function updatePublishButton() {
@@ -1373,7 +1478,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!currentUser) { showAuthModal('signin'); return; }
     const caption = document.getElementById('post-caption').value.trim();
     if (!selectedImage && selectedFiles.length === 0) {
-      uploadInfo.textContent = 'Добавь фото или хотя бы один файл';
+      uploadInfo.textContent = 'Добавь фото или файл';
       uploadInfo.classList.add('error');
       return;
     }
@@ -1383,29 +1488,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     showLoader(createModal);
 
     try {
-      const { data: postData, error: postError } = await supabase
-        .from('posts')
+      const { data: postData, error: postError } = await supabase.from('posts')
         .insert({ user_id: currentUser.id, caption, image_url: 'placeholder' })
-        .select()
-        .single();
+        .select().single();
       if (postError) throw postError;
 
       const filesToSave = [];
-
       if (selectedImage) {
         const ext = selectedImage.name.split('.').pop();
         const filePath = `${currentUser.id}/${postData.id}/image_${Date.now()}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from('posts').upload(filePath, selectedImage);
-        if (uploadError) throw uploadError;
+        const { error } = await supabase.storage.from('posts').upload(filePath, selectedImage);
+        if (error) throw error;
         const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
         filesToSave.push({
-          post_id: postData.id,
-          file_url: urlData.publicUrl,
-          file_name: selectedImage.name,
-          file_type: 'image',
-          file_size: selectedImage.size,
-          mime_type: selectedImage.type,
-          sort_order: 0
+          post_id: postData.id, file_url: urlData.publicUrl,
+          file_name: selectedImage.name, file_type: 'image',
+          file_size: selectedImage.size, mime_type: selectedImage.type, sort_order: 0
         });
       }
 
@@ -1413,23 +1511,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         const file = selectedFiles[i];
         const ext = file.name.split('.').pop();
         const filePath = `${currentUser.id}/${postData.id}/file_${Date.now()}_${i}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from('posts').upload(filePath, file);
-        if (uploadError) throw uploadError;
+        const { error } = await supabase.storage.from('posts').upload(filePath, file);
+        if (error) throw error;
         const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
         filesToSave.push({
-          post_id: postData.id,
-          file_url: urlData.publicUrl,
-          file_name: file.name,
-          file_type: 'file',
-          file_size: file.size,
-          mime_type: file.type,
-          sort_order: i + 1
+          post_id: postData.id, file_url: urlData.publicUrl,
+          file_name: file.name, file_type: 'file',
+          file_size: file.size, mime_type: file.type, sort_order: i + 1
         });
       }
 
       if (filesToSave.length > 0) {
-        const { error: filesError } = await supabase.from('post_files').insert(filesToSave);
-        if (filesError) throw filesError;
+        const { error } = await supabase.from('post_files').insert(filesToSave);
+        if (error) throw error;
       }
 
       const imageFile = filesToSave.find(f => f.file_type === 'image');
@@ -1441,130 +1535,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       createModal.classList.remove('open');
       showToast('Пост опубликован');
     } catch (error) {
-      showToast('Ошибка публикации поста');
+      showToast('Ошибка публикации');
     } finally {
       publishBtn.disabled = false;
       publishBtn.textContent = 'Опубликовать';
       hideLoader(createModal);
     }
   });
-
   updatePublishButton();
 
-  // ============================================
-  // CREATE STORY
-  // ============================================
-  const storyUploadArea = document.getElementById('story-upload-area');
-  const storyUploadPlaceholder = document.getElementById('story-upload-placeholder');
-  const storyPreview = document.getElementById('story-preview');
-  const storyFileInput = document.getElementById('story-file-input');
-  const storyChooseBtn = document.getElementById('story-choose-btn');
-  const publishStoryBtn = document.getElementById('publish-story-btn');
-  let selectedStoryImage = null;
-
-  document.getElementById('close-story-create-btn').addEventListener('click', () => {
-    storyCreateModal.classList.remove('open');
-    resetStoryUpload();
-  });
-
-  storyChooseBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    storyFileInput.click();
-  });
-  storyUploadPlaceholder.addEventListener('click', () => storyFileInput.click());
-
-  storyUploadArea.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    storyUploadArea.classList.add('drag-over');
-  });
-  storyUploadArea.addEventListener('dragleave', () => {
-    storyUploadArea.classList.remove('drag-over');
-  });
-  storyUploadArea.addEventListener('drop', (e) => {
-    e.preventDefault();
-    storyUploadArea.classList.remove('drag-over');
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length > 0) handleStoryFile(files[0]);
-  });
-
-  storyFileInput.addEventListener('change', (e) => {
-    if (e.target.files[0]) handleStoryFile(e.target.files[0]);
-    storyFileInput.value = '';
-  });
-
-  function handleStoryFile(file) {
-    if (!file.type.startsWith('image/')) {
-      showToast('Можно загружать только изображения');
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      showToast('Файл больше 10МБ');
-      return;
-    }
-    selectedStoryImage = file;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      storyPreview.innerHTML = `
-        <img src="${e.target.result}" alt="">
-        <button type="button" class="remove-preview">✕</button>
-      `;
-      storyPreview.classList.add('has-content');
-      storyUploadPlaceholder.style.display = 'none';
-      publishStoryBtn.disabled = false;
-
-      storyPreview.querySelector('.remove-preview').addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        resetStoryUpload();
-      });
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function resetStoryUpload() {
-    selectedStoryImage = null;
-    storyPreview.innerHTML = '';
-    storyPreview.classList.remove('has-content');
-    storyUploadPlaceholder.style.display = 'flex';
-    publishStoryBtn.disabled = true;
-  }
-
-  publishStoryBtn.addEventListener('click', async () => {
-    if (!currentUser || !selectedStoryImage) return;
-
-    publishStoryBtn.disabled = true;
-    publishStoryBtn.textContent = 'Публикация...';
-    showLoader(storyCreateModal);
-
-    try {
-      const ext = selectedStoryImage.name.split('.').pop();
-      const filePath = `${currentUser.id}/story_${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('posts').upload(filePath, selectedStoryImage);
-      if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
-
-      const username = currentUser.username || 'user';
-      const { error: dbError } = await supabase.from('stories').insert({
-        user_id: currentUser.id,
-        username: username,
-        image_url: urlData.publicUrl
-      });
-      if (dbError) throw dbError;
-
-      resetStoryUpload();
-      storyCreateModal.classList.remove('open');
-      showToast('История опубликована!');
-      await loadStories();
-    } catch (error) {
-      console.error('Ошибка публикации истории:', error);
-      showToast('Ошибка публикации истории');
-    } finally {
-      publishStoryBtn.disabled = !selectedStoryImage;
-      publishStoryBtn.textContent = 'Опубликовать историю';
-      hideLoader(storyCreateModal);
-    }
-  });
-
-  // STORIES VIEWER
+  // STORIES
   const storyModal = document.getElementById('story-modal');
   const storyImg = document.getElementById('story-image');
   const storyUser = document.getElementById('story-username');
@@ -1594,11 +1574,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     clearTimeout(storyTimeout);
   }
   document.getElementById('close-story-btn').addEventListener('click', closeStory);
-  storyModal.addEventListener('click', (e) => {
-    if (e.target === storyModal) closeStory();
-  });
+  storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
 
-  // CAROUSEL
+  // CAROUSEL BANNERS
   const bannersTrack = document.getElementById('banners-track');
   if (bannersTrack) {
     const bannerCards = bannersTrack.querySelectorAll('.banner-card');
@@ -1611,36 +1589,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     bannerCards.forEach((_, idx) => {
       const dot = document.createElement('button');
       dot.className = 'carousel-dot' + (idx === 0 ? ' active' : '');
-      dot.addEventListener('click', () => { goToBanner(idx); resetAutoplay(); });
+      dot.addEventListener('click', () => {
+        bannersTrack.classList.add('transitioning');
+        goToBanner(idx);
+        resetAutoplay();
+        setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
+      });
       dotsContainer.appendChild(dot);
     });
 
     function updateUI() {
-      dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
-        dot.classList.toggle('active', idx === currentBanner);
-      });
+      dotsContainer.querySelectorAll('.carousel-dot').forEach((d, i) => d.classList.toggle('active', i === currentBanner));
       prevBtn.disabled = currentBanner === 0;
       nextBtn.disabled = currentBanner === bannerCards.length - 1;
     }
-
-    function goToBanner(index) {
-      if (index < 0 || index >= bannerCards.length) return;
-      currentBanner = index;
+    function goToBanner(i) {
+      if (i < 0 || i >= bannerCards.length) return;
+      currentBanner = i;
       bannersTrack.style.transform = `translateX(-${currentBanner * 100}%)`;
       updateUI();
     }
-
     function nextBanner() {
-      if (currentBanner < bannerCards.length - 1) goToBanner(currentBanner + 1);
-      else goToBanner(0);
+      goToBanner(currentBanner < bannerCards.length - 1 ? currentBanner + 1 : 0);
     }
     function prevBanner() {
-      if (currentBanner > 0) goToBanner(currentBanner - 1);
-      else goToBanner(bannerCards.length - 1);
+      goToBanner(currentBanner > 0 ? currentBanner - 1 : bannerCards.length - 1);
     }
 
-    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); prevBanner(); resetAutoplay(); });
-    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); nextBanner(); resetAutoplay(); });
+    prevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      bannersTrack.classList.add('transitioning');
+      prevBanner();
+      resetAutoplay();
+      setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
+    });
+    nextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      bannersTrack.classList.add('transitioning');
+      nextBanner();
+      resetAutoplay();
+      setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
+    });
 
     function startAutoplay() { autoplayInterval = setInterval(nextBanner, 5000); }
     function resetAutoplay() { clearInterval(autoplayInterval); startAutoplay(); }
@@ -1650,13 +1641,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     bannersTrack.addEventListener('touchend', (e) => {
       const diff = touchStartX - e.changedTouches[0].screenX;
       if (Math.abs(diff) < 50) return;
+      bannersTrack.classList.add('transitioning');
       if (diff > 0) nextBanner(); else prevBanner();
       resetAutoplay();
+      setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
     }, { passive: true });
 
     updateUI();
     startAutoplay();
   }
 
-  try { await initAuth(); } catch (err) { console.error('Ошибка инициализации:', err); }
+  try { await initAuth(); } catch (err) { console.error(err); }
 });
