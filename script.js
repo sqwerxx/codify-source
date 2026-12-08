@@ -26,6 +26,57 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
+  // ============================================
+  // ПРИНУДИТЕЛЬНЫЙ ЗАПУСК ВИДЕО (для WebView/iOS)
+  // ============================================
+  function forceVideoPlay() {
+    document.querySelectorAll('video').forEach(video => {
+      try {
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        const playPromise = video.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {});
+        }
+      } catch (e) {}
+    });
+  }
+
+  // Запуск сразу и при любом взаимодействии
+  forceVideoPlay();
+  document.addEventListener('click', forceVideoPlay, { once: false });
+  document.addEventListener('touchstart', forceVideoPlay, { once: false });
+  document.addEventListener('scroll', forceVideoPlay, { once: true });
+
+  // MutationObserver для динамически созданных видео (loader)
+  const videoObserver = new MutationObserver((mutations) => {
+    mutations.forEach(m => {
+      m.addedNodes.forEach(node => {
+        if (node.tagName === 'VIDEO') {
+          try {
+            node.muted = true;
+            node.playsInline = true;
+            node.setAttribute('playsinline', '');
+            node.setAttribute('webkit-playsinline', '');
+            node.play().catch(() => {});
+          } catch (e) {}
+        }
+        if (node.nodeType === 1 && node.querySelectorAll) {
+          node.querySelectorAll('video').forEach(v => {
+            try {
+              v.muted = true;
+              v.playsInline = true;
+              v.play().catch(() => {});
+            } catch (e) {}
+          });
+        }
+      });
+    });
+  });
+  videoObserver.observe(document.body, { childList: true, subtree: true });
+
   if (!window.supabaseClient) {
     console.error('❌ Supabase не инициализирован!');
     clearTimeout(splashTimeout);
@@ -51,7 +102,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     video.loop = true;
     video.playsInline = true;
     video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('preload', 'auto');
+    video.setAttribute('disablepictureinpicture', '');
     container.appendChild(video);
+
+    // Принудительно запускааем
+    try {
+      video.play().catch(() => {});
+    } catch (e) {}
   }
 
   function hideLoader(container) {
@@ -187,7 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ============================================
   let signinCaptchaWidget = null;
   let signupCaptchaWidget = null;
-  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g'; // ← Вставь свой Site Key
+  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g';
 
   window.onRecaptchaLoad = function() {
     const signinContainer = document.getElementById('signin-captcha');
@@ -313,7 +372,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const errorEl = document.getElementById('signin-error');
     const submitBtn = e.target.querySelector('.auth-submit');
 
-    // Проверяем капчу
     let captchaToken = '';
     if (window.grecaptcha && signinCaptchaWidget !== null) {
       captchaToken = grecaptcha.getResponse(signinCaptchaWidget);
@@ -357,7 +415,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const errorEl = document.getElementById('signup-error');
     const submitBtn = e.target.querySelector('.auth-submit');
 
-    // Проверяем капчу
     let captchaToken = '';
     if (window.grecaptcha && signupCaptchaWidget !== null) {
       captchaToken = grecaptcha.getResponse(signupCaptchaWidget);
@@ -681,7 +738,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ============================================
-  // NAVIGATION
+  // NAVIGATION (БЕЗ ЗАДЕРЖЕК!)
   // ============================================
   document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', (e) => {
@@ -926,7 +983,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentSharePostId = postId;
     shareModal.classList.add('open');
     
-    const shareUrl = `${window.location.origin}?post=${postId}`;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?post=${postId}`;
     const shareText = `Посмотри пост в Codify!`;
     
     shareModal.querySelectorAll('.share-btn').forEach(btn => {
@@ -951,7 +1008,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   shareModal.querySelectorAll('.share-btn[data-share="copy"]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const shareUrl = `${window.location.origin}?post=${currentSharePostId}`;
+      const shareUrl = `${window.location.origin}${window.location.pathname}?post=${currentSharePostId}`;
       try {
         await navigator.clipboard.writeText(shareUrl);
         showToast('Ссылка скопирована');
@@ -973,7 +1030,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const chooseBtn = document.getElementById('choose-btn');
   const publishBtn = document.getElementById('publish-btn');
 
-  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+  const MAX_FILE_SIZE = 10 * 1024 * 1024;
   const MAX_EXTRA_FILES = 3;
 
   let selectedImage = null;
@@ -1133,18 +1190,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     showLoader(createModal);
 
     try {
-      // Создаём пост
       const { data: postData, error: postError } = await supabase.from('posts').insert({
         user_id: currentUser.id,
         caption,
-        image_url: 'placeholder' // будет обновлено позже
+        image_url: 'placeholder'
       }).select().single();
 
       if (postError) throw postError;
 
       const filesToSave = [];
 
-      // Загружаем фото
       if (selectedImage) {
         const ext = selectedImage.name.split('.').pop();
         const filePath = `${currentUser.id}/${postData.id}/image_${Date.now()}.${ext}`;
@@ -1162,7 +1217,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
 
-      // Загружаем файлы
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
         const ext = file.name.split('.').pop();
@@ -1181,13 +1235,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
 
-      // Сохраняем записи о файлах
       if (filesToSave.length > 0) {
         const { error: filesError } = await supabase.from('post_files').insert(filesToSave);
         if (filesError) throw filesError;
       }
 
-      // Обновляем image_url в посте
       const imageFile = filesToSave.find(f => f.file_type === 'image');
       await supabase.from('posts').update({
         image_url: imageFile ? imageFile.file_url : (filesToSave[0]?.file_url || '')
