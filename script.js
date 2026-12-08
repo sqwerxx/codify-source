@@ -1,13 +1,10 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const splashScreen = document.getElementById('splash-screen');
   const SPLASH_DURATION = 2000;
-
   const STORAGE_KEY = 'codify_auth_state';
 
   function saveAuthState(state) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() }));
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() })); } catch (e) {}
   }
   function getAuthState() {
     try {
@@ -26,50 +23,29 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
-  // ============================================
-  // ПРИНУДИТЕЛЬНЫЙ ЗАПУСК ВИДЕО (для WebView/iOS)
-  // ============================================
+  // Force video play для мобильных/WebView
   function forceVideoPlay() {
-    document.querySelectorAll('video').forEach(video => {
+    document.querySelectorAll('video').forEach(v => {
       try {
-        video.muted = true;
-        video.playsInline = true;
-        video.setAttribute('playsinline', '');
-        video.setAttribute('webkit-playsinline', '');
-        const playPromise = video.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {});
-        }
+        v.muted = true;
+        v.playsInline = true;
+        v.setAttribute('playsinline', '');
+        v.play().catch(() => {});
       } catch (e) {}
     });
   }
-
-  // Запуск сразу и при любом взаимодействии
   forceVideoPlay();
-  document.addEventListener('click', forceVideoPlay, { once: false });
-  document.addEventListener('touchstart', forceVideoPlay, { once: false });
-  document.addEventListener('scroll', forceVideoPlay, { once: true });
+  ['click', 'touchstart'].forEach(ev => document.addEventListener(ev, forceVideoPlay));
 
-  // MutationObserver для динамически созданных видео (loader)
   const videoObserver = new MutationObserver((mutations) => {
     mutations.forEach(m => {
       m.addedNodes.forEach(node => {
         if (node.tagName === 'VIDEO') {
-          try {
-            node.muted = true;
-            node.playsInline = true;
-            node.setAttribute('playsinline', '');
-            node.setAttribute('webkit-playsinline', '');
-            node.play().catch(() => {});
-          } catch (e) {}
+          try { node.muted = true; node.play().catch(() => {}); } catch (e) {}
         }
         if (node.nodeType === 1 && node.querySelectorAll) {
           node.querySelectorAll('video').forEach(v => {
-            try {
-              v.muted = true;
-              v.playsInline = true;
-              v.play().catch(() => {});
-            } catch (e) {}
+            try { v.muted = true; v.play().catch(() => {}); } catch (e) {}
           });
         }
       });
@@ -86,31 +62,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const supabase = window.supabaseClient;
 
-  // ============================================
-  // LOADER
-  // ============================================
   function showLoader(container) {
     if (!container || container.querySelector('.loader-video')) return;
     const prevPos = getComputedStyle(container).position;
     if (prevPos === 'static') container.style.position = 'relative';
-
     const video = document.createElement('video');
     video.className = 'loader-video';
     video.src = 'loading_anim.mp4';
-    video.autoplay = true;
-    video.muted = true;
-    video.loop = true;
+    video.autoplay = true; video.muted = true; video.loop = true;
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.setAttribute('preload', 'auto');
-    video.setAttribute('disablepictureinpicture', '');
     container.appendChild(video);
-
-    // Принудительно запускааем
-    try {
-      video.play().catch(() => {});
-    } catch (e) {}
+    try { video.play().catch(() => {}); } catch (e) {}
   }
 
   function hideLoader(container) {
@@ -122,9 +87,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // ============================================
-  // CLICK ANIMATION
-  // ============================================
   function animateClick(el) {
     el.classList.remove('click-pop');
     void el.offsetWidth;
@@ -132,32 +94,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(() => el.classList.remove('click-pop'), 300);
   }
 
-  // ============================================
-  // FILE ICONS
-  // ============================================
   const FILE_ICONS = {
-    image: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/><path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 1v2.586l-3.646-3.647a.5.5 0 0 0-.708 0L8.5 2.086 7.354.94a.5.5 0 0 0-.708 0L2.5 5.086V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1zm-1 10a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V7.414l2.646-2.647L7.5 7.621l3.646-3.646L14 6.828z"/></svg>`,
-    video: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v14h8V1zm2 3.5a.5.5 0 0 1 .75-.433l4 2.5a.5.5 0 0 1 0 .866l-4 2.5A.5.5 0 0 1 6 9.5z"/></svg>`,
-    audio: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13s1.12-2 2.5-2 2.5.895 2.5 2m9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2"/><path fill-rule="evenodd" d="M14 11V2h1v9zM6 3v10H5V3z"/><path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L6 4z"/></svg>`,
-    pdf: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z"/><path d="M4.603 14.087a.8.8 0 0 1-.438-.42c-.195-.388-.13-.776.083-1.097.212-.32.612-.543 1.088-.543.353 0 .637.122.84.362.202.24.308.563.308.938 0 .196-.03.393-.092.588l-.03.102a2.7 2.7 0 0 1-.136.345l-.04.075a1.7 1.7 0 0 1-.293.36 1.03 1.03 0 0 1-.69.252c-.29 0-.546-.098-.752-.287-.206-.189-.311-.45-.311-.787 0-.396.15-.748.45-1.042.3-.294.676-.45 1.106-.45.31 0 .59.07.828.207a1.5 1.5 0 0 1 .598.63z"/></svg>`,
-    zip: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M5 7.5V0h3v4h1v3H7v.5a.5.5 0 0 1-.5.5zm1 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/><path d="M3 2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1z"/></svg>`,
+    image: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/><path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2z"/></svg>`,
+    video: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1z"/></svg>`,
+    audio: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13s1.12-2 2.5-2 2.5.895 2.5 2m9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2"/></svg>`,
+    pdf: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2"/></svg>`,
+    zip: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M5 7.5V0h3v4h1v3H7v.5a.5.5 0 0 1-.5.5zm1 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/></svg>`,
     code: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M5.854 4.854a.5.5 0 1 0-.708-.708l-3.5 3.5a.5.5 0 0 0 0 .708l3.5 3.5a.5.5 0 0 0 .708-.708L2.707 8zm4.292 0a.5.5 0 0 1 .708-.708l3.5 3.5a.5.5 0 0 1 0 .708l-3.5 3.5a.5.5 0 0 1-.708-.708L13.293 8z"/></svg>`,
-    doc: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M4 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2zm0 1h8a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1"/><path d="M4.5 4.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0 3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0 3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5"/></svg>`,
-    default: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M4 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2zm0 1h8a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1"/></svg>`
+    doc: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M4 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z"/></svg>`,
+    default: `<svg fill="currentColor" viewBox="0 0 16 16"><path d="M4 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z"/></svg>`
   };
 
   function getFileIcon(mimeType, fileName) {
     if (!mimeType && !fileName) return FILE_ICONS.default;
     const name = (fileName || '').toLowerCase();
     const mime = (mimeType || '').toLowerCase();
-
     if (mime.startsWith('image/')) return FILE_ICONS.image;
     if (mime.startsWith('video/')) return FILE_ICONS.video;
     if (mime.startsWith('audio/')) return FILE_ICONS.audio;
     if (mime.includes('pdf') || name.endsWith('.pdf')) return FILE_ICONS.pdf;
-    if (mime.includes('zip') || mime.includes('compressed') || /\.(zip|rar|7z|tar|gz)$/i.test(name)) return FILE_ICONS.zip;
+    if (mime.includes('zip') || /\.(zip|rar|7z|tar|gz)$/i.test(name)) return FILE_ICONS.zip;
     if (mime.includes('text/') || /\.(js|ts|jsx|tsx|py|html|css|json|java|cpp|c|rb|php|go|rs|swift)$/i.test(name)) return FILE_ICONS.code;
-    if (mime.includes('document') || mime.includes('word') || mime.includes('excel') || mime.includes('powerpoint') || /\.(doc|docx|xls|xlsx|ppt|pptx|txt|rtf)$/i.test(name)) return FILE_ICONS.doc;
+    if (mime.includes('document') || /\.(doc|docx|xls|xlsx|ppt|pptx|txt|rtf)$/i.test(name)) return FILE_ICONS.doc;
     return FILE_ICONS.default;
   }
 
@@ -167,9 +125,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  // ============================================
-  // ICONS
-  // ============================================
   const ICONS = {
     heart: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143q.09.083.176.171a3 3 0 0 1 .176-.17c1.26-1.032 3.064-1.734 4.625-1.821 1.522-.085 2.869.423 3.68 1.3 1.115 1.202 1.4 2.978.353 5.07-1.047 2.092-3.119 4.432-6.319 6.727z"/></svg>',
     heartFill: '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>',
@@ -190,9 +145,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // ============================================
-  // DOM
-  // ============================================
   const feed = document.getElementById('feed');
   const searchBar = document.getElementById('search-bar');
   const searchInput = document.getElementById('search-input');
@@ -233,11 +185,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   function translateAuthError(error) {
     const msg = error.message || '';
     if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль';
-    if (msg.includes('Email not confirmed')) return 'Email не подтверждён. Проверь почту';
+    if (msg.includes('Email not confirmed')) return 'Email не подтверждён';
     if (msg.includes('User already registered')) return 'Пользователь с таким email уже существует';
     if (msg.includes('Password should be')) return 'Пароль должен быть минимум 6 символов';
     if (msg.includes('duplicate key')) return 'Это имя пользователя уже занято';
-    if (msg.includes('rate limit')) return 'Слишком много попыток, подождите';
     return msg;
   }
 
@@ -246,23 +197,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ============================================
   let signinCaptchaWidget = null;
   let signupCaptchaWidget = null;
-  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g';
+  const RECAPTCHA_SITE_KEY = '6LdQRz4uAAAAAHOtiGQZRdCt7eVPJqNywsx7y47g'; // ← Замени
 
   window.onRecaptchaLoad = function() {
     const signinContainer = document.getElementById('signin-captcha');
     const signupContainer = document.getElementById('signup-captcha');
-
     if (signinContainer && window.grecaptcha) {
-      signinCaptchaWidget = grecaptcha.render(signinContainer, {
-        sitekey: RECAPTCHA_SITE_KEY,
-        theme: 'light'
-      });
+      signinCaptchaWidget = grecaptcha.render(signinContainer, { sitekey: RECAPTCHA_SITE_KEY, theme: 'light' });
     }
     if (signupContainer && window.grecaptcha) {
-      signupCaptchaWidget = grecaptcha.render(signupContainer, {
-        sitekey: RECAPTCHA_SITE_KEY,
-        theme: 'light'
-      });
+      signupCaptchaWidget = grecaptcha.render(signupContainer, { sitekey: RECAPTCHA_SITE_KEY, theme: 'light' });
     }
   };
 
@@ -271,34 +215,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ============================================
   async function initAuth() {
     const { data: { session } } = await supabase.auth.getSession();
-
     if (session && session.user) {
       currentUser = session.user;
       await loadUserData();
       document.getElementById('auth-modal')?.classList.remove('open');
       return;
     }
-
     const authState = getAuthState();
     if (authState && authState.pendingVerification) {
       showAuthModal('signup');
-      showToast('Проверь почту для подтверждения аккаунта');
+      showToast('Проверь почту для подтверждения');
       return;
     }
-
     showAuthModal('signin');
   }
 
   async function loadUserData() {
     if (!currentUser) return;
-    if (!currentUser.username) {
-      const { data: profile } = await supabase
-        .from('profiles').select('username')
-        .eq('id', currentUser.id).single();
-      if (profile) currentUser.username = profile.username;
+    const { data: profile } = await supabase.from('profiles').select('username, bio, avatar_url').eq('id', currentUser.id).single();
+    if (profile) {
+      currentUser.username = profile.username;
+      currentUser.bio = profile.bio || '';
+      currentUser.avatar_url = profile.avatar_url || '';
     }
-    const usernameEl = document.getElementById('profile-username');
-    if (usernameEl && currentUser.username) usernameEl.textContent = currentUser.username;
+    updateProfileUI();
     await loadSavedStatuses();
     await loadPosts();
     await loadStories();
@@ -310,6 +250,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!currentUser) return;
     const { data: saves } = await supabase.from('saves').select('post_id').eq('user_id', currentUser.id);
     if (saves) userSavedPosts = new Set(saves.map(s => s.post_id));
+  }
+
+  function updateProfileUI() {
+    const usernameEl = document.getElementById('profile-username');
+    const bioEl = document.getElementById('profile-bio');
+    const avatarEl = document.getElementById('profile-avatar');
+    if (usernameEl && currentUser.username) usernameEl.textContent = currentUser.username;
+    if (bioEl) bioEl.textContent = currentUser.bio || 'Пока нет описания';
+    if (avatarEl) {
+      avatarEl.src = currentUser.avatar_url || `https://ui-avatars.com/api/?background=0070f3&color=fff&name=${encodeURIComponent(currentUser.username || 'U')}`;
+    }
   }
 
   function showAuthModal(tab = 'signin') {
@@ -335,10 +286,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentUser = session.user;
       clearAuthState();
       if (!currentUser.username) {
-        const { data: profile } = await supabase
-          .from('profiles').select('username')
-          .eq('id', currentUser.id).single();
-        if (profile) currentUser.username = profile.username;
+        const { data: profile } = await supabase.from('profiles').select('username, bio, avatar_url').eq('id', currentUser.id).single();
+        if (profile) {
+          currentUser.username = profile.username;
+          currentUser.bio = profile.bio || '';
+          currentUser.avatar_url = profile.avatar_url || '';
+        }
       }
       hideAuthModal();
       await loadUserData();
@@ -364,7 +317,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // SIGNIN
   document.getElementById('signin-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('signin-email').value.trim();
@@ -389,10 +341,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       currentUser = data.user;
-      const { data: profile } = await supabase
-        .from('profiles').select('username')
-        .eq('id', currentUser.id).single();
-      if (profile) currentUser.username = profile.username;
+      const { data: profile } = await supabase.from('profiles').select('username, bio, avatar_url').eq('id', currentUser.id).single();
+      if (profile) {
+        currentUser.username = profile.username;
+        currentUser.bio = profile.bio || '';
+        currentUser.avatar_url = profile.avatar_url || '';
+      }
       hideAuthModal();
       grecaptcha.reset(signinCaptchaWidget);
       showToast('Добро пожаловать!');
@@ -406,7 +360,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // SIGNUP
   document.getElementById('signup-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = document.getElementById('signup-username').value.trim().toLowerCase();
@@ -423,7 +376,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       errorEl.textContent = 'Пожалуйста, подтвердите что вы не робот';
       return;
     }
-
     if (username.length < 3) {
       errorEl.textContent = 'Имя пользователя должно быть минимум 3 символа';
       return;
@@ -444,10 +396,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('verify-form').classList.remove('hidden');
       document.getElementById('verify-email').textContent = email;
       window._pendingVerify = { email, password, username };
-
       saveAuthState({ pendingVerification: true, email, username });
       grecaptcha.reset(signupCaptchaWidget);
-      showToast('Код подтверждения отправлен на email');
+      showToast('Код подтверждения отправлен');
     } catch (error) {
       errorEl.textContent = translateAuthError(error);
       grecaptcha.reset(signupCaptchaWidget);
@@ -457,7 +408,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // VERIFY OTP
   document.getElementById('verify-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('verify-code').value.trim();
@@ -475,18 +425,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       const { data, error } = await supabase.auth.verifyOtp({
-        email: pending.email,
-        token: code,
-        type: 'email'
+        email: pending.email, token: code, type: 'email'
       });
       if (error) throw error;
-
       currentUser = data.user;
       await supabase.from('profiles').upsert({ id: currentUser.id, username: pending.username });
       currentUser.username = pending.username;
       delete window._pendingVerify;
       clearAuthState();
-
       hideAuthModal();
       showToast('Email подтверждён!');
       await loadUserData();
@@ -498,7 +444,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // RESEND
   document.getElementById('resend-btn').addEventListener('click', async () => {
     const pending = window._pendingVerify;
     if (!pending) return;
@@ -516,7 +461,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // LOGOUT
   document.getElementById('logout-btn').addEventListener('click', async () => {
     await supabase.auth.signOut();
     currentUser = null;
@@ -535,20 +479,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     showLoader(feed);
     const { data: posts, error } = await supabase
       .from('posts')
-      .select(`
-        *,
-        profiles!posts_user_id_fkey (username),
-        likes (user_id),
-        comments (*, profiles!comments_user_id_fkey (username)),
-        post_files (*)
-      `)
+      .select(`*, profiles (username, avatar_url), likes (user_id), comments (*, profiles (username, avatar_url)), post_files (*)`)
       .order('created_at', { ascending: false });
     hideLoader(feed);
-
-    if (error) {
-      console.error('Ошибка загрузки постов:', error);
-      return;
-    }
+    if (error) return;
     document.querySelectorAll('.post').forEach(p => p.remove());
     (posts || []).forEach(post => renderPost(post));
   }
@@ -558,6 +492,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isLiked = post.likes && post.likes.some(like => like.user_id === currentUser?.id);
     const isSaved = userSavedPosts.has(post.id);
     const authorName = post.profiles?.username || post.user_id.substring(0, 8);
+    const authorAvatar = post.profiles?.avatar_url || `https://ui-avatars.com/api/?background=0070f3&color=fff&name=${encodeURIComponent(authorName)}`;
     const files = (post.post_files || []).sort((a, b) => a.sort_order - b.sort_order);
     const imageFile = files.find(f => f.file_type === 'image');
     const otherFiles = files.filter(f => f.file_type !== 'image');
@@ -582,7 +517,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const gridClass = otherFiles.length === 1 ? 'grid-1' : otherFiles.length === 2 ? 'grid-2' : 'grid-3';
       filesHTML = `<div class="post-files ${gridClass}">
         ${otherFiles.map(f => `
-          <a href="${escapeHTML(f.file_url)}" target="_blank" rel="noopener" class="post-file-card" data-file-id="${f.id}">
+          <a href="${escapeHTML(f.file_url)}" target="_blank" rel="noopener" class="post-file-card">
             <div class="file-icon">${getFileIcon(f.mime_type, f.file_name)}</div>
             <div class="file-info">
               <div class="file-name">${escapeHTML(f.file_name)}</div>
@@ -596,7 +531,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     article.innerHTML = `
       <header>
         <div class="author-info">
-          <img src="https://unsplash.com" alt="">
+          <img src="${escapeHTML(authorAvatar)}" alt="">
           <span>${escapeHTML(authorName)}</span>
         </div>
         <button class="more-btn">•••</button>
@@ -650,9 +585,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadStories() {
     showLoader(storiesBar);
-    const { data: stories } = await supabase
-      .from('stories').select('*')
-      .order('created_at', { ascending: false }).limit(10);
+    const { data: stories } = await supabase.from('stories').select('*').order('created_at', { ascending: false }).limit(10);
     hideLoader(storiesBar);
     storiesBar.innerHTML = '';
     (stories || []).forEach(story => {
@@ -664,16 +597,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // ============================================
-  // REALTIME
-  // ============================================
   function setupRealtimeSubscriptions() {
     supabase.channel('posts-channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, async (payload) => {
         if (payload.eventType === 'INSERT') {
           const { data: post } = await supabase
             .from('posts')
-            .select(`*, profiles!posts_user_id_fkey (username), likes (user_id), comments (*), post_files (*)`)
+            .select(`*, profiles (username, avatar_url), likes (user_id), comments (*), post_files (*)`)
             .eq('id', payload.new.id).single();
           if (post) renderPost(post);
         } else if (payload.eventType === 'DELETE') {
@@ -725,8 +655,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const span = commentEl.querySelector('span');
             const strong = span.querySelector('strong');
             if (strong) {
-              const authorName = strong.textContent;
-              span.innerHTML = `<strong>${escapeHTML(authorName)}</strong> ${escapeHTML(payload.new.text)}`;
+              span.innerHTML = `<strong>${strong.textContent}</strong> ${escapeHTML(payload.new.text)}`;
             }
           }
         } else if (payload.eventType === 'DELETE') {
@@ -737,9 +666,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       .subscribe();
   }
 
-  // ============================================
-  // NAVIGATION (БЕЗ ЗАДЕРЖЕК!)
-  // ============================================
+  // NAVIGATION
   document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
@@ -796,9 +723,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // ============================================
-  // SEARCH
-  // ============================================
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.toLowerCase().trim();
     document.querySelectorAll('.post').forEach(post => {
@@ -814,9 +738,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     searchInput.focus();
   });
 
-  // ============================================
   // POST ACTIONS
-  // ============================================
   feed.addEventListener('click', async (e) => {
     const post = e.target.closest('.post');
     if (!post) return;
@@ -920,7 +842,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!error) commentEl.remove();
   }
 
-  // COMMENTS
   feed.addEventListener('submit', async (e) => {
     if (!e.target.classList.contains('comment-form')) return;
     e.preventDefault();
@@ -939,7 +860,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     else showToast('Ошибка добавления комментария');
   });
 
-  // EDIT COMMENT MODAL
+  // EDIT COMMENT
   const editCommentModal = document.getElementById('edit-comment-modal');
   const editCommentText = document.getElementById('edit-comment-text');
   let currentEditCommentId = null;
@@ -975,17 +896,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.textContent = 'Сохранить';
   });
 
-  // SHARE MODAL
+  // SHARE
   const shareModal = document.getElementById('share-modal');
   let currentSharePostId = null;
 
   function openShareModal(postId) {
     currentSharePostId = postId;
     shareModal.classList.add('open');
-    
     const shareUrl = `${window.location.origin}${window.location.pathname}?post=${postId}`;
-    const shareText = `Посмотри пост в Codify!`;
-    
+    const shareText = 'Посмотри пост в Codify!';
     shareModal.querySelectorAll('.share-btn').forEach(btn => {
       const type = btn.dataset.share;
       if (type === 'copy') return;
@@ -1001,7 +920,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('close-share-btn').addEventListener('click', () => {
     shareModal.classList.remove('open');
   });
-
   shareModal.addEventListener('click', (e) => {
     if (e.target === shareModal) shareModal.classList.remove('open');
   });
@@ -1019,6 +937,122 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // EDIT PROFILE
+  const editProfileModal = document.getElementById('edit-profile-modal');
+  const editProfileForm = document.getElementById('edit-profile-form');
+  const avatarInput = document.getElementById('avatar-input');
+  const avatarPreviewImg = document.getElementById('avatar-preview-img');
+  const bioTextarea = document.getElementById('edit-bio');
+  const bioCounter = document.getElementById('bio-counter');
+  const editErrorEl = document.getElementById('edit-profile-error');
+  let newAvatarFile = null;
+
+  document.getElementById('edit-profile-btn').addEventListener('click', () => {
+    if (!currentUser) { showAuthModal('signin'); return; }
+    document.getElementById('edit-username').value = currentUser.username || '';
+    bioTextarea.value = currentUser.bio || '';
+    updateBioCounter();
+    avatarPreviewImg.src = currentUser.avatar_url || `https://ui-avatars.com/api/?background=0070f3&color=fff&name=${encodeURIComponent(currentUser.username || 'U')}`;
+    newAvatarFile = null;
+    editErrorEl.textContent = '';
+    editProfileModal.classList.add('open');
+  });
+
+  function closeEditProfileModal() {
+    editProfileModal.classList.remove('open');
+    newAvatarFile = null;
+  }
+
+  document.getElementById('close-edit-profile-btn').addEventListener('click', closeEditProfileModal);
+  document.getElementById('cancel-edit-profile-btn').addEventListener('click', closeEditProfileModal);
+  editProfileModal.addEventListener('click', (e) => {
+    if (e.target === editProfileModal) closeEditProfileModal();
+  });
+
+  bioTextarea.addEventListener('input', updateBioCounter);
+  function updateBioCounter() {
+    const len = bioTextarea.value.length;
+    bioCounter.textContent = `${len} / 150`;
+    bioCounter.style.color = len > 140 ? 'var(--pink)' : 'var(--muted)';
+  }
+
+  avatarInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      editErrorEl.textContent = 'Аватар не должен превышать 5МБ';
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      editErrorEl.textContent = 'Можно загружать только изображения';
+      return;
+    }
+    newAvatarFile = file;
+    const reader = new FileReader();
+    reader.onload = (ev) => { avatarPreviewImg.src = ev.target.result; };
+    reader.readAsDataURL(file);
+    editErrorEl.textContent = '';
+  });
+
+  editProfileForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    const newUsername = document.getElementById('edit-username').value.trim().toLowerCase();
+    const newBio = bioTextarea.value.trim();
+    if (newUsername.length < 3) {
+      editErrorEl.textContent = 'Имя пользователя должно быть минимум 3 символа';
+      return;
+    }
+    const submitBtn = editProfileForm.querySelector('.save-btn-edit');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Сохранение...';
+    editErrorEl.textContent = '';
+
+    try {
+      let avatarUrl = currentUser.avatar_url || '';
+      if (newAvatarFile) {
+        const ext = newAvatarFile.name.split('.').pop();
+        const filePath = `${currentUser.id}/avatar_${Date.now()}.${ext}`;
+        if (currentUser.avatar_url) {
+          const oldPath = currentUser.avatar_url.split('/avatars/')[1];
+          if (oldPath) await supabase.storage.from('avatars').remove([oldPath]);
+        }
+        const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, newAvatarFile, { upsert: true });
+        if (uploadError) throw uploadError;
+        const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
+        avatarUrl = urlData.publicUrl;
+      }
+
+      if (newUsername !== currentUser.username) {
+        const { data: existing } = await supabase.from('profiles').select('id').eq('username', newUsername).maybeSingle();
+        if (existing) {
+          editErrorEl.textContent = 'Это имя пользователя уже занято';
+          return;
+        }
+      }
+
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ username: newUsername, bio: newBio, avatar_url: avatarUrl })
+        .eq('id', currentUser.id);
+      if (updateError) throw updateError;
+
+      currentUser.username = newUsername;
+      currentUser.bio = newBio;
+      currentUser.avatar_url = avatarUrl;
+
+      updateProfileUI();
+      closeEditProfileModal();
+      showToast('Профиль обновлён');
+      await loadPosts();
+    } catch (error) {
+      editErrorEl.textContent = error.message || 'Ошибка сохранения';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Сохранить';
+    }
+  });
+
   // CREATE POST
   const createModal = document.getElementById('create-modal');
   const createForm = document.getElementById('create-post-form');
@@ -1029,10 +1063,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const fileInput = document.getElementById('file-input');
   const chooseBtn = document.getElementById('choose-btn');
   const publishBtn = document.getElementById('publish-btn');
-
   const MAX_FILE_SIZE = 10 * 1024 * 1024;
   const MAX_EXTRA_FILES = 3;
-
   let selectedImage = null;
   let selectedFiles = [];
 
@@ -1051,18 +1083,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.stopPropagation();
     fileInput.click();
   });
-
   uploadPlaceholder.addEventListener('click', () => fileInput.click());
 
   uploadArea.addEventListener('dragover', (e) => {
     e.preventDefault();
     uploadArea.classList.add('drag-over');
   });
-
   uploadArea.addEventListener('dragleave', () => {
     uploadArea.classList.remove('drag-over');
   });
-
   uploadArea.addEventListener('drop', (e) => {
     e.preventDefault();
     uploadArea.classList.remove('drag-over');
@@ -1076,14 +1105,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function handleFiles(files) {
     uploadInfo.classList.remove('error');
-    
     for (const file of files) {
       if (file.size > MAX_FILE_SIZE) {
         uploadInfo.textContent = `Файл "${file.name}" больше 10МБ`;
         uploadInfo.classList.add('error');
         continue;
       }
-
       if (file.type.startsWith('image/') && !selectedImage) {
         selectedImage = file;
       } else if (selectedFiles.length < MAX_EXTRA_FILES) {
@@ -1093,7 +1120,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         uploadInfo.classList.add('error');
       }
     }
-
     updatePreview();
     updatePublishButton();
   }
@@ -1101,7 +1127,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   function updatePreview() {
     uploadPreview.innerHTML = '';
     const hasContent = selectedImage || selectedFiles.length > 0;
-    
     if (hasContent) {
       uploadPreview.classList.add('has-content');
       uploadPlaceholder.style.display = 'none';
@@ -1109,16 +1134,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       uploadPreview.classList.remove('has-content');
       uploadPlaceholder.style.display = 'flex';
     }
-
     if (selectedImage) {
       const reader = new FileReader();
       reader.onload = (e) => {
         const item = document.createElement('div');
         item.className = 'preview-item image-preview';
-        item.innerHTML = `
-          <img src="${e.target.result}" alt="">
-          <button type="button" class="remove-preview" data-type="image">✕</button>
-        `;
+        item.innerHTML = `<img src="${e.target.result}" alt=""><button type="button" class="remove-preview">✕</button>`;
         uploadPreview.appendChild(item);
         item.querySelector('.remove-preview').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1129,7 +1150,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
       reader.readAsDataURL(selectedImage);
     }
-
     selectedFiles.forEach((file, idx) => {
       const item = document.createElement('div');
       item.className = 'preview-item file-preview';
@@ -1139,7 +1159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="file-name">${escapeHTML(file.name)}</div>
           <div class="file-size">${formatFileSize(file.size)}</div>
         </div>
-        <button type="button" class="remove-preview" data-idx="${idx}">✕</button>
+        <button type="button" class="remove-preview">✕</button>
       `;
       uploadPreview.appendChild(item);
       item.querySelector('.remove-preview').addEventListener('click', (e) => {
@@ -1149,14 +1169,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         updatePublishButton();
       });
     });
-
     const count = selectedFiles.length;
     uploadInfo.textContent = count > 0 ? `Файлов: ${count} / ${MAX_EXTRA_FILES}` : '';
   }
 
   function updatePublishButton() {
-    const hasContent = selectedImage || selectedFiles.length > 0;
-    publishBtn.disabled = !hasContent;
+    publishBtn.disabled = !(selectedImage || selectedFiles.length > 0);
   }
 
   function resetUpload() {
@@ -1174,49 +1192,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   createForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!currentUser) { showAuthModal('signin'); return; }
-
     const caption = document.getElementById('post-caption').value.trim();
-    const hasImage = !!selectedImage;
-    const hasFiles = selectedFiles.length > 0;
-
-    if (!hasImage && !hasFiles) {
+    if (!selectedImage && selectedFiles.length === 0) {
       uploadInfo.textContent = 'Добавь фото или хотя бы один файл';
       uploadInfo.classList.add('error');
       return;
     }
-
     publishBtn.disabled = true;
     publishBtn.textContent = 'Публикация...';
     showLoader(createModal);
-
     try {
       const { data: postData, error: postError } = await supabase.from('posts').insert({
-        user_id: currentUser.id,
-        caption,
-        image_url: 'placeholder'
+        user_id: currentUser.id, caption, image_url: 'placeholder'
       }).select().single();
-
       if (postError) throw postError;
-
       const filesToSave = [];
-
       if (selectedImage) {
         const ext = selectedImage.name.split('.').pop();
         const filePath = `${currentUser.id}/${postData.id}/image_${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage.from('posts').upload(filePath, selectedImage);
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
-        filesToSave.push({
-          post_id: postData.id,
-          file_url: urlData.publicUrl,
-          file_name: selectedImage.name,
-          file_type: 'image',
-          file_size: selectedImage.size,
-          mime_type: selectedImage.type,
-          sort_order: 0
-        });
+        filesToSave.push({ post_id: postData.id, file_url: urlData.publicUrl, file_name: selectedImage.name, file_type: 'image', file_size: selectedImage.size, mime_type: selectedImage.type, sort_order: 0 });
       }
-
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
         const ext = file.name.split('.').pop();
@@ -1224,32 +1222,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         const { error: uploadError } = await supabase.storage.from('posts').upload(filePath, file);
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
-        filesToSave.push({
-          post_id: postData.id,
-          file_url: urlData.publicUrl,
-          file_name: file.name,
-          file_type: 'file',
-          file_size: file.size,
-          mime_type: file.type,
-          sort_order: i + 1
-        });
+        filesToSave.push({ post_id: postData.id, file_url: urlData.publicUrl, file_name: file.name, file_type: 'file', file_size: file.size, mime_type: file.type, sort_order: i + 1 });
       }
-
       if (filesToSave.length > 0) {
         const { error: filesError } = await supabase.from('post_files').insert(filesToSave);
         if (filesError) throw filesError;
       }
-
       const imageFile = filesToSave.find(f => f.file_type === 'image');
       await supabase.from('posts').update({
         image_url: imageFile ? imageFile.file_url : (filesToSave[0]?.file_url || '')
       }).eq('id', postData.id);
-
       resetUpload();
       createModal.classList.remove('open');
       showToast('Пост опубликован');
     } catch (error) {
-      console.error('Ошибка публикации:', error);
       showToast('Ошибка публикации поста');
     } finally {
       publishBtn.disabled = false;
@@ -1352,6 +1338,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     startAutoplay();
   }
 
-  // INIT
   try { await initAuth(); } catch (err) { console.error(err); }
 });
