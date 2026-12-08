@@ -5,28 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Codify</title>
 
-  <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
 
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-  <!-- Bootstrap Icons (используем для файлов) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
-  <!-- reCAPTCHA -->
+  <!-- JSmediatags для чтения ID3 тегов -->
+  <script src="https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/dist/jsmediatags.min.js"></script>
   <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit" async defer></script>
-
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- SPLASH -->
   <div class="splash-screen" id="splash-screen">
     <video src="on_launch_anim.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback" x-webkit-airplay="deny"></video>
   </div>
@@ -62,7 +55,6 @@
         <button id="clear-search">✕</button>
       </div>
 
-      <!-- БАННЕРЫ (кнопки вынесены из <a>, теперь кликаются корректно) -->
       <div class="banners-carousel stagger" style="--i:0">
         <div class="banners-wrapper">
           <div class="banners-viewport">
@@ -101,6 +93,28 @@
     </main>
   </div>
 
+  <!-- МОДАЛКА ВЫБОРА: ПОСТ ИЛИ ИСТОРИЯ -->
+  <div class="create-choice-modal" id="create-choice-modal">
+    <div class="create-choice-container">
+      <div class="create-choice-header">
+        <h3>Что создать?</h3>
+        <button id="close-choice-btn">✕</button>
+      </div>
+      <div class="create-choice-grid">
+        <button class="create-choice-btn" id="choice-post-btn">
+          <i class="bi bi-image"></i>
+          <span>Пост</span>
+          <small>Фото, файлы, описание</small>
+        </button>
+        <button class="create-choice-btn" id="choice-story-btn">
+          <i class="bi bi-circle"></i>
+          <span>История</span>
+          <small>Исчезнет через 24 часа</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- СОЗДАНИЕ ПОСТА -->
   <div class="fullscreen-create" id="create-modal">
     <div class="create-top">
@@ -124,6 +138,27 @@
         <button type="submit" class="primary" id="publish-btn">Опубликовать</button>
       </div>
     </form>
+  </div>
+
+  <!-- СОЗДАНИЕ ИСТОРИИ -->
+  <div class="fullscreen-create story-create-modal" id="story-create-modal">
+    <div class="create-top">
+      <span>Новая история</span>
+      <button type="button" id="close-story-create-btn">✕ Закрыть</button>
+    </div>
+    <div class="story-create-body">
+      <div class="story-upload-area" id="story-upload-area">
+        <div class="story-upload-placeholder" id="story-upload-placeholder">
+          <i class="bi bi-plus-circle" style="font-size: 48px; color: var(--muted);"></i>
+          <p>Загрузи фото для истории</p>
+          <small>Формат 9:16 • Макс. 10МБ</small>
+          <input type="file" id="story-file-input" accept="image/*" style="display:none">
+          <button type="button" class="choose-btn" id="story-choose-btn">Выбрать фото</button>
+        </div>
+        <div class="story-preview" id="story-preview"></div>
+      </div>
+      <button type="button" class="primary story-publish-btn" id="publish-story-btn" disabled>Опубликовать историю</button>
+    </div>
   </div>
 
   <!-- РЕПОСТ -->
@@ -158,7 +193,6 @@
     </div>
   </div>
 
-  <!-- СТОРИС -->
   <div class="modal" id="story-modal">
     <div class="story-viewer">
       <div class="story-progress"><div class="story-progress-bar" id="story-bar"></div></div>
@@ -170,7 +204,6 @@
     </div>
   </div>
 
-  <!-- РЕДАКТИРОВАНИЕ КОММЕНТАРИЯ -->
   <div class="edit-modal" id="edit-comment-modal">
     <div class="edit-container">
       <h3>Редактировать комментарий</h3>
@@ -182,7 +215,6 @@
     </div>
   </div>
 
-  <!-- РЕДАКТИРОВАНИЕ ПРОФИЛЯ -->
   <div class="edit-profile-modal" id="edit-profile-modal">
     <div class="edit-profile-container">
       <div class="edit-profile-header">
@@ -217,14 +249,12 @@
     </div>
   </div>
 
-  <!-- АВТОРИЗАЦИЯ (больше не появляется автоматически для гостей) -->
   <div class="auth-modal" id="auth-modal">
     <div class="auth-container">
       <div class="auth-tabs">
         <button class="auth-tab active" data-tab="signin">Вход</button>
         <button class="auth-tab" data-tab="signup">Регистрация</button>
       </div>
-
       <form class="auth-form" id="signin-form">
         <h2>Войти в Codify</h2>
         <div class="form-field">
@@ -239,7 +269,6 @@
         <button type="submit" class="auth-submit">Войти</button>
         <div class="auth-error" id="signin-error"></div>
       </form>
-
       <form class="auth-form hidden" id="signup-form">
         <h2>Создать аккаунт</h2>
         <div class="form-field">
@@ -258,7 +287,6 @@
         <button type="submit" class="auth-submit">Зарегистрироваться</button>
         <div class="auth-error" id="signup-error"></div>
       </form>
-
       <form class="auth-form hidden" id="verify-form">
         <h2>Подтвердите Email</h2>
         <p style="color: var(--muted); font-size: 14px; margin-bottom: 16px;">
