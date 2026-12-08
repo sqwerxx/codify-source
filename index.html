@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Codify</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,13 +21,7 @@
 <body>
   <!-- SPLASH -->
   <div class="splash-screen" id="splash-screen">
-    <video 
-      src="on_launch_anim.mp4" 
-      autoplay muted loop playsinline webkit-playsinline
-      preload="auto" disablepictureinpicture 
-      controlslist="nodownload nofullscreen noremoteplayback"
-      x-webkit-airplay="deny"
-    ></video>
+    <video src="on_launch_anim.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
   </div>
 
   <div class="app">
@@ -62,16 +55,21 @@
         <button id="clear-search">✕</button>
       </div>
 
+      <!-- БАННЕРЫ С ПРОЗРАЧНЫМИ КНОПКАМИ -->
       <div class="banners-carousel stagger" style="--i:0">
-        <div class="banners-viewport">
+        <div class="banners-viewport" id="banners-viewport">
           <div class="banners-track" id="banners-track">
             <a href="banners/1.html" class="banner-card"><img src="banner_1.png" alt=""></a>
             <a href="banners/2.html" class="banner-card"><img src="banner_2.png" alt=""></a>
             <a href="banners/3.html" class="banner-card"><img src="banner_3.png" alt=""></a>
           </div>
         </div>
-        <button class="carousel-btn carousel-prev" id="carousel-prev">‹</button>
-        <button class="carousel-btn carousel-next" id="carousel-next">›</button>
+        <button class="carousel-btn carousel-prev" id="carousel-prev" aria-label="Предыдущий">
+          <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/></svg>
+        </button>
+        <button class="carousel-btn carousel-next" id="carousel-next" aria-label="Следующий">
+          <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/></svg>
+        </button>
         <div class="carousel-dots" id="carousel-dots"></div>
       </div>
 
@@ -79,11 +77,14 @@
 
       <section class="profile-view" id="profile-view" hidden>
         <div class="profile-header">
-          <img src="https://unsplash.com" alt="">
+          <img id="profile-avatar" src="https://ui-avatars.com/api/?background=0070f3&color=fff&name=U" alt="">
           <div>
             <h2 id="profile-username">my_profile</h2>
-            <p>Editorial & Tech Aesthetic • Minsk</p>
-            <button class="logout-btn" id="logout-btn">Выйти</button>
+            <p id="profile-bio">Editorial & Tech Aesthetic</p>
+            <div class="profile-actions">
+              <button class="edit-profile-btn" id="edit-profile-btn">Редактировать профиль</button>
+              <button class="logout-btn" id="logout-btn">Выйти</button>
+            </div>
           </div>
         </div>
         <div class="profile-grid" id="profile-grid"></div>
@@ -172,14 +173,48 @@
     </div>
   </div>
 
-  <!-- АВТОРИЗАЦИЯ С КАПЧЕЙ -->
+  <!-- РЕДАКТИРОВАНИЕ ПРОФИЛЯ -->
+  <div class="edit-profile-modal" id="edit-profile-modal">
+    <div class="edit-profile-container">
+      <div class="edit-profile-header">
+        <h3>Редактировать профиль</h3>
+        <button id="close-edit-profile-btn">✕</button>
+      </div>
+      <form id="edit-profile-form">
+        <div class="avatar-upload">
+          <div class="avatar-preview">
+            <img id="avatar-preview-img" src="https://ui-avatars.com/api/?background=0070f3&color=fff&name=U" alt="">
+          </div>
+          <label class="avatar-change-btn">
+            Изменить фото
+            <input type="file" id="avatar-input" accept="image/*" style="display:none">
+          </label>
+        </div>
+        <div class="form-field">
+          <label>Имя пользователя</label>
+          <input type="text" id="edit-username" placeholder="username" required minlength="3" maxlength="20">
+        </div>
+        <div class="form-field">
+          <label>О себе</label>
+          <textarea id="edit-bio" rows="3" placeholder="Расскажи о себе..." maxlength="150"></textarea>
+          <small id="bio-counter">0 / 150</small>
+        </div>
+        <div class="edit-profile-error" id="edit-profile-error"></div>
+        <div class="edit-profile-actions">
+          <button type="button" class="cancel-btn" id="cancel-edit-profile-btn">Отмена</button>
+          <button type="submit" class="save-btn-edit">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- АВТОРИЗАЦИЯ -->
   <div class="auth-modal" id="auth-modal">
     <div class="auth-container">
       <div class="auth-tabs">
         <button class="auth-tab active" data-tab="signin">Вход</button>
         <button class="auth-tab" data-tab="signup">Регистрация</button>
       </div>
-
       <form class="auth-form" id="signin-form">
         <h2>Войти в Codify</h2>
         <div class="form-field">
@@ -194,7 +229,6 @@
         <button type="submit" class="auth-submit">Войти</button>
         <div class="auth-error" id="signin-error"></div>
       </form>
-
       <form class="auth-form hidden" id="signup-form">
         <h2>Создать аккаунт</h2>
         <div class="form-field">
@@ -213,7 +247,6 @@
         <button type="submit" class="auth-submit">Зарегистрироваться</button>
         <div class="auth-error" id="signup-error"></div>
       </form>
-
       <form class="auth-form hidden" id="verify-form">
         <h2>Подтвердите Email</h2>
         <p style="color: var(--muted); font-size: 14px; margin-bottom: 16px;">
