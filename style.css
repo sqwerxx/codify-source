@@ -23,6 +23,7 @@ body {
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 [hidden] { display: none !important; }
@@ -49,10 +50,14 @@ body {
 .splash-screen video {
   width: 20vh;
   height: 20vh;
+  min-width: 80px;
+  min-height: 80px;
   object-fit: contain;
   display: block;
   pointer-events: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .splash-screen video::-webkit-media-controls,
@@ -63,7 +68,7 @@ body {
 }
 
 /* ============================================ */
-/* LOADER (10% от контейнера, с повтором)       */
+/* LOADER (10% от контейнера)                   */
 /* ============================================ */
 .loader-video {
   position: absolute;
@@ -71,10 +76,14 @@ body {
   left: 50%;
   transform: translate(-50%, -50%);
   width: 10%;
+  min-width: 32px;
+  min-height: 32px;
   aspect-ratio: 1 / 1;
   object-fit: contain;
   z-index: 10;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
   animation: loaderPulse 1.2s ease-in-out infinite;
 }
 
@@ -149,7 +158,7 @@ body {
 }
 
 /* ============================================ */
-/* SIDEBAR                                       */
+/* SIDEBAR (БЕЗ ЗАДЕРЖЕК!)                       */
 /* ============================================ */
 .sidebar {
   position: sticky;
@@ -181,7 +190,8 @@ body {
   font-weight: 500;
   padding: 10px 12px;
   border-radius: 6px;
-  transition: color 0.2s var(--ease-out), background 0.2s var(--ease-out);
+  /* БЕЗ transition для transform — моментальная реакция */
+  transition: color 0.15s, background 0.15s;
   position: relative;
   overflow: hidden;
 }
@@ -196,9 +206,10 @@ body {
   height: 60%;
   background: var(--accent);
   border-radius: 0 3px 3px 0;
-  transition: transform 0.35s var(--ease-out);
+  transition: transform 0.2s var(--ease-out);
 }
 
+/* БЕЗ transform и БЕЗ задержек */
 .sidebar a:hover {
   color: var(--text);
   background: var(--surface-hover);
@@ -963,11 +974,7 @@ body {
   animation: staggerUp 0.35s var(--ease-out);
 }
 
-.story-viewer img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+.story-viewer img { width: 100%; height: 100%; object-fit: cover; }
 
 .story-progress {
   position: absolute;
@@ -1326,7 +1333,7 @@ body {
 }
 
 /* ============================================ */
-/* RESPONSIVE                                    */
+/* RESPONSIVE (МОБИЛКА — ПАНЕЛЬ ВНИЗУ!)          */
 /* ============================================ */
 @media (max-width: 768px) {
   .app {
@@ -1334,9 +1341,13 @@ body {
     padding-bottom: 60px;
   }
 
+  /* ПАНЕЛЬ ВНИЗУ (fixed bottom), БЕЗ delay */
   .sidebar {
     position: fixed;
     bottom: 0;
+    left: 0;
+    right: 0;
+    top: auto;
     width: 100%;
     height: 56px;
     flex-direction: row;
@@ -1344,10 +1355,15 @@ body {
     align-items: center;
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-right: none;
     border-top: 1px solid var(--border);
     padding: 0 8px;
+    padding-bottom: env(safe-area-inset-bottom);
     z-index: 50;
+    height: auto;
+    min-height: 56px;
+    gap: 0;
   }
 
   .logo, .sidebar a span { display: none; }
