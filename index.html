@@ -2,13 +2,16 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Codify</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
   <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit" async defer></script>
+  <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <script>
     if ('serviceWorker' in navigator) {
@@ -17,8 +20,15 @@
   </script>
 </head>
 <body>
+  <!-- SPLASH -->
   <div class="splash-screen" id="splash-screen">
-    <video src="on_launch_anim.mp4" autoplay muted playsinline preload="auto" disablepictureinpicture></video>
+    <video 
+      src="on_launch_anim.mp4" 
+      autoplay muted loop playsinline webkit-playsinline
+      preload="auto" disablepictureinpicture 
+      controlslist="nodownload nofullscreen noremoteplayback"
+      x-webkit-airplay="deny"
+    ></video>
   </div>
 
   <div class="app">
@@ -55,9 +65,9 @@
       <div class="banners-carousel stagger" style="--i:0">
         <div class="banners-viewport">
           <div class="banners-track" id="banners-track">
-            <a href="/banners/1.html" class="banner-card"><img src="banner_1.png" alt=""></a>
-            <a href="/banners/2.html" class="banner-card"><img src="banner_2.png" alt=""></a>
-            <a href="/banners/3.html" class="banner-card"><img src="banner_3.png" alt=""></a>
+            <a href="banners/1.html" class="banner-card"><img src="banner_1.png" alt=""></a>
+            <a href="banners/2.html" class="banner-card"><img src="banner_2.png" alt=""></a>
+            <a href="banners/3.html" class="banner-card"><img src="banner_3.png" alt=""></a>
           </div>
         </div>
         <button class="carousel-btn carousel-prev" id="carousel-prev">‹</button>
@@ -81,7 +91,7 @@
     </main>
   </div>
 
-  <!-- МОДАЛКА СОЗДАНИЯ ПОСТА -->
+  <!-- СОЗДАНИЕ ПОСТА -->
   <div class="fullscreen-create" id="create-modal">
     <div class="create-top">
       <span>Новая публикация</span>
@@ -106,7 +116,7 @@
     </form>
   </div>
 
-  <!-- МОДАЛКА РЕПОСТА -->
+  <!-- РЕПОСТ -->
   <div class="share-modal" id="share-modal">
     <div class="share-container">
       <div class="share-header">
@@ -138,6 +148,7 @@
     </div>
   </div>
 
+  <!-- СТОРИС -->
   <div class="modal" id="story-modal">
     <div class="story-viewer">
       <div class="story-progress"><div class="story-progress-bar" id="story-bar"></div></div>
@@ -149,7 +160,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛКА РЕДАКТИРОВАНИЯ КОММЕНТАРИЯ -->
+  <!-- РЕДАКТИРОВАНИЕ КОММЕНТАРИЯ -->
   <div class="edit-modal" id="edit-comment-modal">
     <div class="edit-container">
       <h3>Редактировать комментарий</h3>
@@ -161,6 +172,7 @@
     </div>
   </div>
 
+  <!-- АВТОРИЗАЦИЯ С КАПЧЕЙ -->
   <div class="auth-modal" id="auth-modal">
     <div class="auth-container">
       <div class="auth-tabs">
@@ -168,39 +180,39 @@
         <button class="auth-tab" data-tab="signup">Регистрация</button>
       </div>
 
-  <form class="auth-form" id="signin-form">
-    <h2>Войти в Codify</h2>
-    <div class="form-field">
-      <label>Email</label>
-      <input type="email" id="signin-email" placeholder="your@email.com" required>
-    </div>
-    <div class="form-field">
-      <label>Пароль</label>
-      <input type="password" id="signin-password" placeholder="••••••••" required>
-    </div>
-    <div id="signin-captcha"></div>
-    <button type="submit" class="auth-submit">Войти</button>
-    <div class="auth-error" id="signin-error"></div>
-  </form>
+      <form class="auth-form" id="signin-form">
+        <h2>Войти в Codify</h2>
+        <div class="form-field">
+          <label>Email</label>
+          <input type="email" id="signin-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-field">
+          <label>Пароль</label>
+          <input type="password" id="signin-password" placeholder="••••••••" required>
+        </div>
+        <div id="signin-captcha"></div>
+        <button type="submit" class="auth-submit">Войти</button>
+        <div class="auth-error" id="signin-error"></div>
+      </form>
 
-<form class="auth-form hidden" id="signup-form">
-  <h2>Создать аккаунт</h2>
-  <div class="form-field">
-    <label>Имя пользователя</label>
-    <input type="text" id="signup-username" placeholder="username" required minlength="3" maxlength="20">
-  </div>
-  <div class="form-field">
-    <label>Email</label>
-    <input type="email" id="signup-email" placeholder="your@email.com" required>
-  </div>
-  <div class="form-field">
-    <label>Пароль</label>
-    <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
-  </div>
-  <div id="signup-captcha"></div> 
-  <button type="submit" class="auth-submit">Зарегистрироваться</button>
-  <div class="auth-error" id="signup-error"></div>
-</form>
+      <form class="auth-form hidden" id="signup-form">
+        <h2>Создать аккаунт</h2>
+        <div class="form-field">
+          <label>Имя пользователя</label>
+          <input type="text" id="signup-username" placeholder="username" required minlength="3" maxlength="20">
+        </div>
+        <div class="form-field">
+          <label>Email</label>
+          <input type="email" id="signup-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-field">
+          <label>Пароль</label>
+          <input type="password" id="signup-password" placeholder="Минимум 6 символов" required minlength="6">
+        </div>
+        <div id="signup-captcha"></div>
+        <button type="submit" class="auth-submit">Зарегистрироваться</button>
+        <div class="auth-error" id="signup-error"></div>
+      </form>
 
       <form class="auth-form hidden" id="verify-form">
         <h2>Подтвердите Email</h2>
