@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function hideSplash() {
     splashScreen.classList.add('hide');
-    setTimeout(() => { if (splashScreen.parentNode) splashScreen.remove(); }, 600);
+    setTimeout(() => { if (splashScreen.parentNode) splashScreen.remove(); }, 900);
   }
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
@@ -26,7 +26,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         v.muted = true; v.playsInline = true;
         v.setAttribute('playsinline', '');
-        v.play().catch(() => {});
+        v.setAttribute('webkit-playsinline', '');
+        const playPromise = v.play();
+        if (playPromise !== undefined) playPromise.catch(() => {});
       } catch(e) {}
     });
   }
@@ -64,6 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     video.className = 'loader-video';
     video.src = 'loading_anim.mp4';
     video.autoplay = true; video.muted = true; video.loop = true; video.playsInline = true;
+    video.setAttribute('playsinline', '');
     container.appendChild(video);
     try { video.play().catch(() => {}); } catch(e) {}
   }
@@ -80,7 +83,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     el.classList.remove('click-pop');
     void el.offsetWidth;
     el.classList.add('click-pop');
-    setTimeout(() => el.classList.remove('click-pop'), 250);
+    setTimeout(() => el.classList.remove('click-pop'), 300);
   }
 
   const FILE_ICONS = {
@@ -145,14 +148,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   // ============================================
-  // SIDEBAR TOGGLE (только на десктопе)
+  // SIDEBAR TOGGLE + INDICATOR
   // ============================================
   const app = document.getElementById('app');
   const sidebar = document.getElementById('sidebar');
   const sidebarToggle = document.getElementById('sidebar-toggle');
   const sidebarIndicator = document.getElementById('sidebar-indicator');
 
-  // Восстанавливаем состояние
   if (localStorage.getItem(SIDEBAR_KEY) === 'true') {
     app.classList.add('sidebar-collapsed');
   }
@@ -160,13 +162,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   sidebarToggle.addEventListener('click', () => {
     app.classList.toggle('sidebar-collapsed');
     localStorage.setItem(SIDEBAR_KEY, app.classList.contains('sidebar-collapsed'));
-    setTimeout(updateSidebarIndicator, 350);
+    setTimeout(updateSidebarIndicator, 450);
   });
 
   function updateSidebarIndicator() {
     const activeLink = document.querySelector('.nav-item.active');
     if (!activeLink || !sidebarIndicator) return;
     const isMobile = window.innerWidth <= 768;
+    const isCollapsed = app.classList.contains('sidebar-collapsed');
 
     if (isMobile) {
       const sidebarRect = sidebar.getBoundingClientRect();
@@ -182,12 +185,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       sidebarIndicator.style.top = top + 'px';
       sidebarIndicator.style.left = '';
       sidebarIndicator.style.transform = '';
+      sidebarIndicator.style.width = '';
     }
     sidebarIndicator.classList.add('visible');
   }
   window.addEventListener('resize', updateSidebarIndicator);
   setTimeout(updateSidebarIndicator, 100);
-  setTimeout(updateSidebarIndicator, 500);
+  setTimeout(updateSidebarIndicator, 600);
 
   // ============================================
   // DOM
@@ -221,7 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.classList.remove('stagger', 'tab-switch-anim');
       el.style.opacity = '0';
       void el.offsetWidth;
-      el.style.animationDelay = `${idx * 50}ms`;
+      el.style.animationDelay = `${idx * 55}ms`;
       el.classList.add('tab-switch-anim');
     });
   }
@@ -513,7 +517,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     article.dataset.author = authorName;
     article.dataset.authorId = post.user_id;
 
-    // Media
     let mediaHTML = '';
     if (imageFiles.length === 1) {
       mediaHTML = `
@@ -540,7 +543,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>`;
     }
 
-    // Audio
     let audiosHTML = '';
     if (audioFiles.length > 0) {
       audiosHTML = audioFiles.map(f => `
@@ -558,7 +560,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       `).join('');
     }
 
-    // Other files
     let filesHTML = '';
     if (otherFiles.length > 0) {
       const gridClass = otherFiles.length === 1 ? 'grid-1' : otherFiles.length === 2 ? 'grid-2' : 'grid-3';
@@ -605,7 +606,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>
     `;
 
-    // Comments
     const commentsList = article.querySelector('.comments-list');
     if (post.comments) {
       post.comments.forEach(comment => {
@@ -626,18 +626,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     postsContainer.appendChild(article);
-
-    // Init audio
     article.querySelectorAll('.audio-player').forEach(initAudioPlayer);
-
-    // Init media carousel
     const carousel = article.querySelector('.media-carousel');
     if (carousel) initMediaCarousel(carousel);
   }
 
-  // ============================================
-  // AUDIO PLAYER с волнами
-  // ============================================
+  // AUDIO PLAYER
   function initAudioPlayer(player) {
     const url = player.dataset.audioUrl;
     const audio = new Audio(url);
@@ -720,7 +714,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       playIcon.className = 'bi bi-pause-fill';
       drawWaves();
     });
-
     audio.addEventListener('pause', () => {
       isPlaying = false;
       player._isPlaying = false;
@@ -728,7 +721,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       playIcon.className = 'bi bi-play-fill';
       if (animFrame) cancelAnimationFrame(animFrame);
     });
-
     audio.addEventListener('ended', () => {
       isPlaying = false;
       player._isPlaying = false;
@@ -737,30 +729,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       progressBar.style.width = '0%';
       if (animFrame) cancelAnimationFrame(animFrame);
     });
-
     audio.addEventListener('loadedmetadata', () => {
       timeEl.textContent = `0:00 / ${formatTime(audio.duration)}`;
     });
-
     audio.addEventListener('timeupdate', () => {
       timeEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
-      if (audio.duration) {
-        progressBar.style.width = (audio.currentTime / audio.duration * 100) + '%';
-      }
+      if (audio.duration) progressBar.style.width = (audio.currentTime / audio.duration * 100) + '%';
     });
-
     progressWrap.addEventListener('click', (e) => {
       const rect = progressWrap.getBoundingClientRect();
       const pct = (e.clientX - rect.left) / rect.width;
       if (audio.duration) audio.currentTime = pct * audio.duration;
     });
-
     player._audio = audio;
   }
 
-  // ============================================
   // MEDIA CAROUSEL
-  // ============================================
   function initMediaCarousel(carousel) {
     const images = carousel.querySelectorAll('img');
     const total = parseInt(carousel.dataset.total);
@@ -804,9 +788,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, { passive: true });
   }
 
-  // ============================================
   // STORIES
-  // ============================================
   async function loadStories() {
     showLoader(storiesBar);
     const { data: stories } = await supabase
@@ -846,7 +828,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     clearTimeout(storyTimeout);
     storyTimeout = setTimeout(closeStory, 4000);
   });
-
   function closeStory() {
     storyModal.classList.remove('open');
     clearTimeout(storyTimeout);
@@ -854,9 +835,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('close-story-btn').addEventListener('click', closeStory);
   storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
 
-  // ============================================
   // REALTIME
-  // ============================================
   function setupRealtimeSubscriptions() {
     supabase.channel('posts-channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, async (payload) => {
@@ -906,8 +885,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${isOwner ? `<div class="comment-actions">
               <button class="edit-comment">Изм.</button>
               <button class="del-comment">✕</button>
-            </div>` : ''}
-          `;
+            </div>` : ''}`;
           commentsList.appendChild(cEl);
         } else if (payload.eventType === 'UPDATE') {
           const cEl = commentsList.querySelector(`[data-comment-id="${payload.new.id}"]`);
@@ -924,9 +902,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       .subscribe();
   }
 
-  // ============================================
   // БЕСКОНЕЧНАЯ КАРУСЕЛЬ БАННЕРОВ
-  // ============================================
   function initInfiniteCarousel() {
     const track = document.getElementById('banners-track');
     const dotsContainer = document.getElementById('carousel-dots');
@@ -938,7 +914,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const totalOriginal = originalSlides.length;
     if (totalOriginal === 0) return;
 
-    // Клонируем первый и последний для бесконечности
     const firstClone = originalSlides[0].cloneNode(true);
     const lastClone = originalSlides[totalOriginal - 1].cloneNode(true);
     firstClone.classList.add('clone-first');
@@ -946,7 +921,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     track.appendChild(firstClone);
     track.insertBefore(lastClone, originalSlides[0]);
 
-    // Создаём точки
     dotsContainer.innerHTML = '';
     for (let i = 0; i < totalOriginal; i++) {
       const dot = document.createElement('button');
@@ -956,9 +930,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const dots = dotsContainer.querySelectorAll('.carousel-dot');
 
-    // Начальная позиция: index 0 = clone-last, index 1 = original[0]
-    let currentReal = 0; // индекс оригинального слайда (0..totalOriginal-1)
-    let currentIndex = 1; // позиция в track (0 = clone-last)
+    let currentReal = 0;
+    let currentIndex = 1;
     track.style.transform = `translateX(-${currentIndex * 100}%)`;
 
     let autoplayInterval;
@@ -989,19 +962,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     function next() { goTo(currentReal + 1); }
     function prev() { goTo(currentReal - 1); }
 
-    // При завершении transition — проверяем, не клон ли это
     track.addEventListener('transitionend', () => {
       isTransitioning = false;
-      // Если мы на clone-first (после последнего оригинального) — прыгаем на первый оригинальный
       if (currentIndex === totalOriginal + 1) {
         currentIndex = 1;
         track.classList.add('no-transition');
         track.style.transform = `translateX(-${currentIndex * 100}%)`;
         void track.offsetWidth;
         track.classList.remove('no-transition');
-      }
-      // Если мы на clone-last (перед первым оригинальным) — прыгаем на последний оригинальный
-      else if (currentIndex === 0) {
+      } else if (currentIndex === 0) {
         currentIndex = totalOriginal;
         track.classList.add('no-transition');
         track.style.transform = `translateX(-${currentIndex * 100}%)`;
@@ -1012,20 +981,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     prevBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); prev(); resetAutoplay(); });
     nextBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); next(); resetAutoplay(); });
-
     dots.forEach((dot, i) => {
       dot.addEventListener('click', () => { goTo(i); resetAutoplay(); });
     });
 
-    function startAutoplay() {
-      autoplayInterval = setInterval(next, 5000);
-    }
-    function resetAutoplay() {
-      clearInterval(autoplayInterval);
-      startAutoplay();
-    }
+    function startAutoplay() { autoplayInterval = setInterval(next, 5000); }
+    function resetAutoplay() { clearInterval(autoplayInterval); startAutoplay(); }
 
-    // Touch/swipe
     let touchStartX = 0;
     track.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
     track.addEventListener('touchend', (e) => {
@@ -1039,16 +1001,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   initInfiniteCarousel();
 
-  // ============================================
   // NAVIGATION
-  // ============================================
   document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
       const tab = link.dataset.tab;
+
       if (!tab) {
-        // Это кнопка "Создать"
-        if (!currentUser) { showAuthModal('signin'); return; }
+        // Кнопка "Создать"
+        if (!currentUser) { showAuthModal('signin'); showToast('Войдите для создания поста'); return; }
         document.getElementById('create-modal').classList.add('open');
         return;
       }
@@ -1056,18 +1017,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (tab === 'saved' && !currentUser) { showAuthModal('signin'); showToast('Войдите для использования'); return; }
       if (tab === 'profile' && !currentUser) { showAuthModal('signin'); showToast('Войдите для использования'); return; }
 
+      // Закрываем other-profile-view если открыт
+      otherProfileView.hidden = true;
+
       animateClick(link);
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       link.classList.add('active');
       setTimeout(updateSidebarIndicator, 10);
 
-      // Скрываем все секции
       searchBar.hidden = true;
       bannersCarousel.hidden = true;
       storiesBar.hidden = true;
       postsContainer.hidden = true;
       profileView.hidden = true;
-      otherProfileView.hidden = true;
 
       if (tab === 'home') {
         bannersCarousel.hidden = false;
@@ -1103,12 +1065,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         triggerTabAnimation([profileView]);
       }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
-  // ============================================
   // SEARCH
-  // ============================================
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.toLowerCase().trim();
     postsContainer.querySelectorAll('.post').forEach(post => {
@@ -1124,19 +1086,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     searchInput.focus();
   });
 
-  // ============================================
   // POST ACTIONS
-  // ============================================
   postsContainer.addEventListener('click', async (e) => {
     const post = e.target.closest('.post');
     if (!post) return;
 
-    // Клик по автору → просмотр чужого профиля
     const authorInfo = e.target.closest('.author-info');
     if (authorInfo && authorInfo.dataset.userId) {
       const userId = authorInfo.dataset.userId;
       if (currentUser && userId === currentUser.id) {
-        // Свой профиль — переключаемся на вкладку профиль
         document.querySelector('.nav-item[data-tab="profile"]').click();
       } else {
         openOtherProfile(userId);
@@ -1204,7 +1162,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const heart = wrap.querySelector('.big-heart');
     if (heart) {
       heart.classList.add('pop');
-      setTimeout(() => heart.classList.remove('pop'), 800);
+      setTimeout(() => heart.classList.remove('pop'), 900);
     }
   });
 
@@ -1263,11 +1221,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     else showToast('Ошибка комментария');
   });
 
-  // ============================================
-  // ПРОСМОТР ЧУЖОГО ПРОФИЛЯ (отдельная страница)
-  // ============================================
+  // ЧУЖОЙ ПРОФИЛЬ
   async function openOtherProfile(userId) {
-    // Загружаем профиль
     const { data: profile } = await supabase
       .from('profiles').select('username, bio, avatar_url')
       .eq('id', userId).single();
@@ -1277,7 +1232,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('other-profile-bio').textContent = profile.bio || 'Нет описания';
     document.getElementById('other-profile-avatar').src = getAvatarUrl(profile.username, profile.avatar_url);
 
-    // Скрываем всё остальное
     searchBar.hidden = true;
     bannersCarousel.hidden = true;
     storiesBar.hidden = true;
@@ -1285,7 +1239,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     profileView.hidden = true;
     otherProfileView.hidden = false;
 
-    // Загружаем посты пользователя
     otherProfileGrid.innerHTML = '';
     const { data: posts } = await supabase
       .from('posts')
@@ -1308,14 +1261,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   document.getElementById('back-from-profile').addEventListener('click', () => {
-    // Возвращаемся на главную
     otherProfileView.hidden = true;
     document.querySelector('.nav-item[data-tab="home"]').click();
   });
 
-  // ============================================
   // EDIT COMMENT
-  // ============================================
   const editCommentModal = document.getElementById('edit-comment-modal');
   const editCommentText = document.getElementById('edit-comment-text');
   let currentEditId = null;
@@ -1349,9 +1299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.textContent = 'Сохранить';
   });
 
-  // ============================================
   // SHARE
-  // ============================================
   const shareModal = document.getElementById('share-modal');
   let currentShareId = null;
 
@@ -1370,7 +1318,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.href = url;
     });
   }
-
   document.getElementById('close-share-btn').addEventListener('click', () => shareModal.classList.remove('open'));
   shareModal.addEventListener('click', (e) => { if (e.target === shareModal) shareModal.classList.remove('open'); });
 
@@ -1385,9 +1332,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // ============================================
   // EDIT PROFILE
-  // ============================================
   const editProfileModal = document.getElementById('edit-profile-modal');
   const editProfileForm = document.getElementById('edit-profile-form');
   const avatarInput = document.getElementById('avatar-input');
@@ -1487,9 +1432,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // ============================================
   // CREATE POST
-  // ============================================
   const createModal = document.getElementById('create-modal');
   const createForm = document.getElementById('create-post-form');
   const uploadArea = document.getElementById('upload-area');
@@ -1509,7 +1452,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!currentUser) { showAuthModal('signin'); return; }
     createModal.classList.add('open');
   });
-
   document.getElementById('close-modal-btn').addEventListener('click', () => {
     createModal.classList.remove('open');
     resetUpload();
