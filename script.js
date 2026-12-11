@@ -20,7 +20,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
-  // Force video play
   function forceVideoPlay() {
     document.querySelectorAll('video').forEach(v => {
       try {
@@ -167,7 +166,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function updateSidebarIndicator() {
     const activeLink = document.querySelector('.nav-item.active');
-    if (!activeLink || !sidebarIndicator) return;
+    if (!activeLink || !sidebarIndicator || !sidebar) return;
     const isMobile = window.innerWidth <= 768;
     const isCollapsed = app.classList.contains('sidebar-collapsed');
 
@@ -178,6 +177,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       sidebarIndicator.style.left = left + 'px';
       sidebarIndicator.style.top = '';
       sidebarIndicator.style.transform = 'translateX(-50%)';
+      sidebarIndicator.style.width = '';
+      sidebarIndicator.style.height = '';
     } else {
       const sidebarRect = sidebar.getBoundingClientRect();
       const linkRect = activeLink.getBoundingClientRect();
@@ -186,6 +187,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       sidebarIndicator.style.left = '';
       sidebarIndicator.style.transform = '';
       sidebarIndicator.style.width = '';
+      sidebarIndicator.style.height = '';
     }
     sidebarIndicator.classList.add('visible');
   }
@@ -337,7 +339,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // SIGNIN
   document.getElementById('signin-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('signin-email').value.trim();
@@ -347,7 +348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let captchaToken = '';
     if (window.grecaptcha && signinCaptchaWidget !== null) {
-      try { captchaToken = grecaptcha.getResponse(signinCaptchaWidget); } catch(err) {}
+      try { captchaToken = grecaptcha.getResponse(signinCaptchaWidget); } catch(e) {}
     }
     if (!captchaToken) { errorEl.textContent = 'Подтвердите что вы не робот'; return; }
 
@@ -380,7 +381,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // SIGNUP
   document.getElementById('signup-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = document.getElementById('signup-username').value.trim().toLowerCase();
@@ -391,7 +391,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let captchaToken = '';
     if (window.grecaptcha && signupCaptchaWidget !== null) {
-      try { captchaToken = grecaptcha.getResponse(signupCaptchaWidget); } catch(err) {}
+      try { captchaToken = grecaptcha.getResponse(signupCaptchaWidget); } catch(e) {}
     }
     if (!captchaToken) { errorEl.textContent = 'Подтвердите что вы не робот'; return; }
     if (username.length < 3) { errorEl.textContent = 'Имя пользователя минимум 3 символа'; return; }
@@ -422,7 +422,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // VERIFY
   document.getElementById('verify-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('verify-code').value.trim();
@@ -455,7 +454,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // RESEND
   document.getElementById('resend-btn').addEventListener('click', async () => {
     const pending = window._pendingVerify;
     if (!pending) return;
@@ -473,7 +471,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // LOGOUT
   document.getElementById('logout-btn').addEventListener('click', async () => {
     await supabase.auth.signOut();
     currentUser = null;
@@ -788,7 +785,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, { passive: true });
   }
 
-  // STORIES
   async function loadStories() {
     showLoader(storiesBar);
     const { data: stories } = await supabase
@@ -1008,7 +1004,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const tab = link.dataset.tab;
 
       if (!tab) {
-        // Кнопка "Создать"
         if (!currentUser) { showAuthModal('signin'); showToast('Войдите для создания поста'); return; }
         document.getElementById('create-modal').classList.add('open');
         return;
@@ -1017,7 +1012,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (tab === 'saved' && !currentUser) { showAuthModal('signin'); showToast('Войдите для использования'); return; }
       if (tab === 'profile' && !currentUser) { showAuthModal('signin'); showToast('Войдите для использования'); return; }
 
-      // Закрываем other-profile-view если открыт
       otherProfileView.hidden = true;
 
       animateClick(link);
@@ -1057,7 +1051,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         profileView.hidden = false;
         profileGrid.innerHTML = '';
         postsContainer.querySelectorAll('.media-wrap img').forEach(img => {
-          if (img.closest('.post').dataset.authorId === currentUser.id) {
+          const postEl = img.closest('.post');
+          if (postEl && postEl.dataset.authorId === currentUser.id) {
             const thumb = document.createElement('img');
             thumb.src = img.src;
             profileGrid.appendChild(thumb);
@@ -1318,6 +1313,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.href = url;
     });
   }
+
   document.getElementById('close-share-btn').addEventListener('click', () => shareModal.classList.remove('open'));
   shareModal.addEventListener('click', (e) => { if (e.target === shareModal) shareModal.classList.remove('open'); });
 
