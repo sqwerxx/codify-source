@@ -2,18 +2,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   const splashScreen = document.getElementById('splash-screen');
   const SPLASH_DURATION = 2000;
   const STORAGE_KEY = 'codify_auth_state';
+  const SIDEBAR_KEY = 'codify_sidebar_collapsed';
 
   function saveAuthState(state) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() })); } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() })); } catch(e) {}
   }
   function getAuthState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
+    try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; } catch(e) { return null; }
   }
   function clearAuthState() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
   }
 
   function hideSplash() {
@@ -22,13 +20,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const splashTimeout = setTimeout(hideSplash, SPLASH_DURATION);
 
+  // Force video play
   function forceVideoPlay() {
     document.querySelectorAll('video').forEach(v => {
       try {
         v.muted = true; v.playsInline = true;
         v.setAttribute('playsinline', '');
         v.play().catch(() => {});
-      } catch (e) {}
+      } catch(e) {}
     });
   }
   forceVideoPlay();
@@ -39,11 +38,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     mutations.forEach(m => {
       m.addedNodes.forEach(node => {
         if (node.tagName === 'VIDEO') {
-          try { node.muted = true; node.play().catch(() => {}); } catch (e) {}
+          try { node.muted = true; node.play().catch(() => {}); } catch(e) {}
         }
         if (node.nodeType === 1 && node.querySelectorAll) {
           node.querySelectorAll('video').forEach(v => {
-            try { v.muted = true; v.play().catch(() => {}); } catch (e) {}
+            try { v.muted = true; v.play().catch(() => {}); } catch(e) {}
           });
         }
       });
@@ -56,7 +55,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     hideSplash();
     return;
   }
-
   const supabase = window.supabaseClient;
 
   function showLoader(container) {
@@ -67,7 +65,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     video.src = 'loading_anim.mp4';
     video.autoplay = true; video.muted = true; video.loop = true; video.playsInline = true;
     container.appendChild(video);
-    try { video.play().catch(() => {}); } catch (e) {}
+    try { video.play().catch(() => {}); } catch(e) {}
   }
   function hideLoader(container) {
     if (!container) return;
@@ -147,33 +145,47 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   // ============================================
-  // SIDEBAR - ПЛАВАЮЩИЙ ИНДИКАТОР
+  // SIDEBAR TOGGLE (только на десктопе)
   // ============================================
+  const app = document.getElementById('app');
+  const sidebar = document.getElementById('sidebar');
+  const sidebarToggle = document.getElementById('sidebar-toggle');
   const sidebarIndicator = document.getElementById('sidebar-indicator');
-  const sidebar = document.querySelector('.sidebar');
+
+  // Восстанавливаем состояние
+  if (localStorage.getItem(SIDEBAR_KEY) === 'true') {
+    app.classList.add('sidebar-collapsed');
+  }
+
+  sidebarToggle.addEventListener('click', () => {
+    app.classList.toggle('sidebar-collapsed');
+    localStorage.setItem(SIDEBAR_KEY, app.classList.contains('sidebar-collapsed'));
+    setTimeout(updateSidebarIndicator, 350);
+  });
 
   function updateSidebarIndicator() {
     const activeLink = document.querySelector('.nav-item.active');
     if (!activeLink || !sidebarIndicator) return;
-
-    const sidebarRect = sidebar.getBoundingClientRect();
-    const linkRect = activeLink.getBoundingClientRect();
-
-    // Вычисляем смещение относительно sidebar
     const isMobile = window.innerWidth <= 768;
+
     if (isMobile) {
-      const left = linkRect.left - sidebarRect.left + (linkRect.width - 50) / 2;
+      const sidebarRect = sidebar.getBoundingClientRect();
+      const linkRect = activeLink.getBoundingClientRect();
+      const left = linkRect.left + linkRect.width / 2 - sidebarRect.left;
       sidebarIndicator.style.left = left + 'px';
       sidebarIndicator.style.top = '';
+      sidebarIndicator.style.transform = 'translateX(-50%)';
     } else {
+      const sidebarRect = sidebar.getBoundingClientRect();
+      const linkRect = activeLink.getBoundingClientRect();
       const top = linkRect.top - sidebarRect.top;
       sidebarIndicator.style.top = top + 'px';
+      sidebarIndicator.style.left = '';
+      sidebarIndicator.style.transform = '';
     }
     sidebarIndicator.classList.add('visible');
   }
-
   window.addEventListener('resize', updateSidebarIndicator);
-  // Обновляем после загрузки шрифтов
   setTimeout(updateSidebarIndicator, 100);
   setTimeout(updateSidebarIndicator, 500);
 
@@ -184,8 +196,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const searchBar = document.getElementById('search-bar');
   const searchInput = document.getElementById('search-input');
   const storiesBar = document.getElementById('stories-bar');
+  const postsContainer = document.getElementById('posts-container');
   const profileView = document.getElementById('profile-view');
   const profileGrid = document.getElementById('profile-grid');
+  const otherProfileView = document.getElementById('other-profile-view');
+  const otherProfileGrid = document.getElementById('other-profile-grid');
+  const bannersCarousel = document.getElementById('banners-carousel');
   const toast = document.getElementById('toast');
 
   let currentUser = null;
@@ -202,12 +218,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   function triggerTabAnimation(elements) {
     elements.forEach((el, idx) => {
       if (el.hidden) return;
-      el.classList.remove('stagger', 'tab-switch-anim', 'feed-enter');
+      el.classList.remove('stagger', 'tab-switch-anim');
       el.style.opacity = '0';
       void el.offsetWidth;
-      el.style.animationDelay = `${idx * 60}ms`;
-      el.classList.add('feed-enter');
+      el.style.animationDelay = `${idx * 50}ms`;
+      el.classList.add('tab-switch-anim');
     });
+  }
+
+  function getAvatarUrl(name, url) {
+    if (url) return url;
+    return `https://ui-avatars.com/api/?background=171717&color=ffffff&name=${encodeURIComponent(name || 'U')}`;
   }
 
   // ============================================
@@ -254,17 +275,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (saves) userSavedPosts = new Set(saves.map(s => s.post_id));
   }
 
-  function getAvatarUrl(name, url) {
-    if (url) return url;
-    return `https://ui-avatars.com/api/?background=a3e635&color=000&name=${encodeURIComponent(name || 'U')}`;
-  }
-
   function updateProfileUI() {
     const un = document.getElementById('profile-username');
     const bio = document.getElementById('profile-bio');
     const av = document.getElementById('profile-avatar');
     if (un && currentUser?.username) un.textContent = currentUser.username;
-    if (bio) bio.textContent = currentUser?.bio || 'Пока нет описания';
+    if (bio) bio.textContent = currentUser?.bio || 'Нет описания';
     if (av) av.src = getAvatarUrl(currentUser?.username, currentUser?.avatar_url);
   }
 
@@ -317,6 +333,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // SIGNIN
   document.getElementById('signin-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('signin-email').value.trim();
@@ -326,7 +343,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let captchaToken = '';
     if (window.grecaptcha && signinCaptchaWidget !== null) {
-      try { captchaToken = grecaptcha.getResponse(signinCaptchaWidget); } catch(e) {}
+      try { captchaToken = grecaptcha.getResponse(signinCaptchaWidget); } catch(err) {}
     }
     if (!captchaToken) { errorEl.textContent = 'Подтвердите что вы не робот'; return; }
 
@@ -359,6 +376,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // SIGNUP
   document.getElementById('signup-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = document.getElementById('signup-username').value.trim().toLowerCase();
@@ -369,7 +387,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let captchaToken = '';
     if (window.grecaptcha && signupCaptchaWidget !== null) {
-      try { captchaToken = grecaptcha.getResponse(signupCaptchaWidget); } catch(e) {}
+      try { captchaToken = grecaptcha.getResponse(signupCaptchaWidget); } catch(err) {}
     }
     if (!captchaToken) { errorEl.textContent = 'Подтвердите что вы не робот'; return; }
     if (username.length < 3) { errorEl.textContent = 'Имя пользователя минимум 3 символа'; return; }
@@ -400,6 +418,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // VERIFY
   document.getElementById('verify-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('verify-code').value.trim();
@@ -432,6 +451,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // RESEND
   document.getElementById('resend-btn').addEventListener('click', async () => {
     const pending = window._pendingVerify;
     if (!pending) return;
@@ -449,29 +469,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // LOGOUT
   document.getElementById('logout-btn').addEventListener('click', async () => {
     await supabase.auth.signOut();
     currentUser = null;
     userSavedPosts.clear();
     clearAuthState();
     showToast('Вы вышли из аккаунта');
-    document.querySelectorAll('.post').forEach(p => p.remove());
+    postsContainer.innerHTML = '';
     storiesBar.innerHTML = '';
     await loadUserData();
   });
 
   // ============================================
-  // ПОСТЫ
+  // POSTS
   // ============================================
   async function loadPosts() {
-    showLoader(feed);
+    showLoader(postsContainer);
     const { data: posts, error } = await supabase
       .from('posts')
       .select(`*, profiles (username, avatar_url), likes (user_id), comments (*, profiles (username, avatar_url)), post_files (*)`)
       .order('created_at', { ascending: false });
-    hideLoader(feed);
-    if (error) return;
-    document.querySelectorAll('.post').forEach(p => p.remove());
+    hideLoader(postsContainer);
+    if (error) { console.error('Ошибка загрузки постов:', error); return; }
+    postsContainer.innerHTML = '';
     (posts || []).forEach(post => renderPost(post));
   }
 
@@ -487,12 +508,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const otherFiles = files.filter(f => f.file_type !== 'image' && !(f.mime_type && f.mime_type.startsWith('audio/')));
 
     const article = document.createElement('article');
-    article.className = 'post feed-enter';
+    article.className = 'post tab-switch-anim';
     article.dataset.postId = post.id;
     article.dataset.author = authorName;
     article.dataset.authorId = post.user_id;
 
-    // Медиа карусель или одиночное фото
+    // Media
     let mediaHTML = '';
     if (imageFiles.length === 1) {
       mediaHTML = `
@@ -501,11 +522,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           <svg class="big-heart" width="76" height="76" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/></svg>
         </div>`;
     } else if (imageFiles.length > 1) {
-      const indicators = imageFiles.map((_, i) =>
-        `<button class="media-dot${i===0?' active':''}" data-idx="${i}"></button>`
-      ).join('');
       const images = imageFiles.map((f, i) =>
         `<img src="${escapeHTML(f.file_url)}" class="${i===0?'active':'next'}" alt="">`
+      ).join('');
+      const indicators = imageFiles.map((_, i) =>
+        `<button class="media-dot${i===0?' active':''}" data-idx="${i}"></button>`
       ).join('');
       mediaHTML = `
         <div class="media-wrap">
@@ -519,7 +540,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>`;
     }
 
-    // Аудио плееры
+    // Audio
     let audiosHTML = '';
     if (audioFiles.length > 0) {
       audiosHTML = audioFiles.map(f => `
@@ -531,15 +552,13 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div class="audio-title">${escapeHTML(f.file_name)}</div>
               <div class="audio-time">0:00 / 0:00</div>
             </div>
-            <div class="audio-progress">
-              <div class="audio-progress-bar"></div>
-            </div>
+            <div class="audio-progress"><div class="audio-progress-bar"></div></div>
           </div>
         </div>
       `).join('');
     }
 
-    // Прочие файлы
+    // Other files
     let filesHTML = '';
     if (otherFiles.length > 0) {
       const gridClass = otherFiles.length === 1 ? 'grid-1' : otherFiles.length === 2 ? 'grid-2' : 'grid-3';
@@ -586,7 +605,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>
     `;
 
-    // Комменты
+    // Comments
     const commentsList = article.querySelector('.comments-list');
     if (post.comments) {
       post.comments.forEach(comment => {
@@ -606,18 +625,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
 
-    storiesBar.after(article);
+    postsContainer.appendChild(article);
 
-    // Инициализируем аудио плееры
+    // Init audio
     article.querySelectorAll('.audio-player').forEach(initAudioPlayer);
 
-    // Инициализируем медиа карусель
+    // Init media carousel
     const carousel = article.querySelector('.media-carousel');
     if (carousel) initMediaCarousel(carousel);
   }
 
   // ============================================
-  // АУДИО ПЛЕЕР С ВОЛНАМИ
+  // AUDIO PLAYER с волнами
   // ============================================
   function initAudioPlayer(player) {
     const url = player.dataset.audioUrl;
@@ -647,22 +666,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
 
-    // 5 волн с разными параметрами
     const waves = [
-      { freq: 0.008, amp: 0.25, speed: 0.02, color: 'rgba(163, 230, 53, 0.35)' },   // bass - медленная большая
-      { freq: 0.014, amp: 0.20, speed: 0.03, color: 'rgba(132, 204, 22, 0.30)' },
-      { freq: 0.022, amp: 0.15, speed: 0.04, color: 'rgba(163, 230, 53, 0.25)' },   // mid
-      { freq: 0.035, amp: 0.10, speed: 0.06, color: 'rgba(190, 242, 100, 0.22)' },
-      { freq: 0.055, amp: 0.07, speed: 0.08, color: 'rgba(220, 252, 160, 0.20)' }   // high - быстрая маленькая
+      { freq: 0.008, amp: 0.25, speed: 0.02, color: 'rgba(23, 23, 23, 0.08)' },
+      { freq: 0.014, amp: 0.20, speed: 0.03, color: 'rgba(82, 82, 82, 0.07)' },
+      { freq: 0.022, amp: 0.15, speed: 0.04, color: 'rgba(115, 115, 115, 0.06)' },
+      { freq: 0.035, amp: 0.10, speed: 0.06, color: 'rgba(163, 163, 163, 0.05)' },
+      { freq: 0.055, amp: 0.07, speed: 0.08, color: 'rgba(212, 212, 212, 0.05)' }
     ];
     let t = 0;
 
     function drawWaves() {
       if (!isPlaying) return;
-      const w = canvas.width;
-      const h = canvas.height;
+      const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
-
       waves.forEach(wave => {
         ctx.beginPath();
         ctx.moveTo(0, h);
@@ -675,7 +691,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         ctx.fillStyle = wave.color;
         ctx.fill();
       });
-
       t += 0.016;
       animFrame = requestAnimationFrame(drawWaves);
     }
@@ -685,7 +700,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (isPlaying) {
         audio.pause();
       } else {
-        // Остановить другие плееры
         document.querySelectorAll('.audio-player').forEach(p => {
           if (p !== player && p._audio && !p._audio.paused) {
             p._audio.pause();
@@ -745,7 +759,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ============================================
-  // МЕДИА КАРУСЕЛЬ (3D куб эффект)
+  // MEDIA CAROUSEL
   // ============================================
   function initMediaCarousel(carousel) {
     const images = carousel.querySelectorAll('img');
@@ -759,51 +773,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     function goTo(newIndex, direction = 'next') {
       if (isAnimating || newIndex === current || newIndex < 0 || newIndex >= total) return;
       isAnimating = true;
-
       const curImg = images[current];
       const newImg = images[newIndex];
-
-      // Подготовка новой картинки
       newImg.classList.remove('prev', 'next', 'active');
       newImg.classList.add(direction === 'next' ? 'next' : 'prev');
-
-      // Форсируем reflow
       void newImg.offsetWidth;
-
-      // Анимация
       curImg.classList.remove('active');
       curImg.classList.add(direction === 'next' ? 'prev' : 'next');
       newImg.classList.remove('prev', 'next');
       newImg.classList.add('active');
-
       dots.forEach((d, i) => d.classList.toggle('active', i === newIndex));
       current = newIndex;
       carousel.dataset.current = current;
-
-      setTimeout(() => { isAnimating = false; }, 700);
+      setTimeout(() => { isAnimating = false; }, 600);
     }
 
-    prevBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      goTo(current - 1, 'prev');
-    });
-    nextBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      goTo(current + 1, 'next');
-    });
-
+    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); goTo(current - 1, 'prev'); });
+    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); goTo(current + 1, 'next'); });
     dots.forEach((dot, i) => {
-      dot.addEventListener('click', (e) => {
-        e.stopPropagation();
-        goTo(i, i > current ? 'next' : 'prev');
-      });
+      dot.addEventListener('click', (e) => { e.stopPropagation(); goTo(i, i > current ? 'next' : 'prev'); });
     });
 
-    // Свайпы
     let touchStartX = 0;
-    carousel.addEventListener('touchstart', (e) => {
-      touchStartX = e.changedTouches[0].screenX;
-    }, { passive: true });
+    carousel.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
     carousel.addEventListener('touchend', (e) => {
       const diff = touchStartX - e.changedTouches[0].screenX;
       if (Math.abs(diff) < 40) return;
@@ -812,6 +804,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, { passive: true });
   }
 
+  // ============================================
+  // STORIES
+  // ============================================
   async function loadStories() {
     showLoader(storiesBar);
     const { data: stories } = await supabase
@@ -828,6 +823,40 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  const storyModal = document.getElementById('story-modal');
+  const storyImg = document.getElementById('story-image');
+  const storyUser = document.getElementById('story-username');
+  const storyBar = document.getElementById('story-bar');
+  let storyTimeout;
+
+  storiesBar.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'IMG') return;
+    storyImg.src = e.target.dataset.story;
+    storyUser.textContent = e.target.dataset.user;
+    e.target.classList.add('seen');
+    storyModal.classList.add('open');
+    storyBar.style.transition = 'none';
+    storyBar.style.width = '0%';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        storyBar.style.transition = 'width 4s linear';
+        storyBar.style.width = '100%';
+      });
+    });
+    clearTimeout(storyTimeout);
+    storyTimeout = setTimeout(closeStory, 4000);
+  });
+
+  function closeStory() {
+    storyModal.classList.remove('open');
+    clearTimeout(storyTimeout);
+  }
+  document.getElementById('close-story-btn').addEventListener('click', closeStory);
+  storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
+
+  // ============================================
+  // REALTIME
+  // ============================================
   function setupRealtimeSubscriptions() {
     supabase.channel('posts-channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, async (payload) => {
@@ -877,7 +906,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${isOwner ? `<div class="comment-actions">
               <button class="edit-comment">Изм.</button>
               <button class="del-comment">✕</button>
-            </div>` : ''}`;
+            </div>` : ''}
+          `;
           commentsList.appendChild(cEl);
         } else if (payload.eventType === 'UPDATE') {
           const cEl = commentsList.querySelector(`[data-comment-id="${payload.new.id}"]`);
@@ -895,67 +925,119 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ============================================
-  // ПРОСМОТР ЧУЖОГО ПРОФИЛЯ
+  // БЕСКОНЕЧНАЯ КАРУСЕЛЬ БАННЕРОВ
   // ============================================
-  const profileModal = document.getElementById('profile-modal');
-  const pmAvatar = document.getElementById('pm-avatar');
-  const pmUsername = document.getElementById('pm-username');
-  const pmBio = document.getElementById('pm-bio');
-  const pmGrid = document.getElementById('pm-grid');
+  function initInfiniteCarousel() {
+    const track = document.getElementById('banners-track');
+    const dotsContainer = document.getElementById('carousel-dots');
+    const prevBtn = document.getElementById('carousel-prev');
+    const nextBtn = document.getElementById('carousel-next');
+    if (!track) return;
 
-  async function openProfileModal(userId) {
-    if (!profileModal) return;
-    // Загружаем данные
-    const { data: profile } = await supabase
-      .from('profiles').select('username, bio, avatar_url')
-      .eq('id', userId).single();
+    const originalSlides = Array.from(track.querySelectorAll('.banner-card'));
+    const totalOriginal = originalSlides.length;
+    if (totalOriginal === 0) return;
 
-    if (!profile) return;
+    // Клонируем первый и последний для бесконечности
+    const firstClone = originalSlides[0].cloneNode(true);
+    const lastClone = originalSlides[totalOriginal - 1].cloneNode(true);
+    firstClone.classList.add('clone-first');
+    lastClone.classList.add('clone-last');
+    track.appendChild(firstClone);
+    track.insertBefore(lastClone, originalSlides[0]);
 
-    pmAvatar.src = getAvatarUrl(profile.username, profile.avatar_url);
-    pmUsername.textContent = profile.username;
-    pmBio.textContent = profile.bio || 'Нет описания';
-    pmGrid.innerHTML = '';
+    // Создаём точки
+    dotsContainer.innerHTML = '';
+    for (let i = 0; i < totalOriginal; i++) {
+      const dot = document.createElement('button');
+      dot.className = 'carousel-dot' + (i === 0 ? ' active' : '');
+      dot.dataset.index = i;
+      dotsContainer.appendChild(dot);
+    }
+    const dots = dotsContainer.querySelectorAll('.carousel-dot');
 
-    // Загружаем посты юзера
-    const { data: posts } = await supabase
-      .from('posts')
-      .select('id, post_files (file_url, file_type)')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+    // Начальная позиция: index 0 = clone-last, index 1 = original[0]
+    let currentReal = 0; // индекс оригинального слайда (0..totalOriginal-1)
+    let currentIndex = 1; // позиция в track (0 = clone-last)
+    track.style.transform = `translateX(-${currentIndex * 100}%)`;
 
-    (posts || []).forEach(p => {
-      const img = (p.post_files || []).find(f => f.file_type === 'image');
-      if (img) {
-        const imgEl = document.createElement('img');
-        imgEl.src = img.file_url;
-        pmGrid.appendChild(imgEl);
+    let autoplayInterval;
+    let isTransitioning = false;
+
+    function updateDots() {
+      dots.forEach((d, i) => d.classList.toggle('active', i === currentReal));
+    }
+
+    function goTo(realIndex, animate = true) {
+      if (isTransitioning) return;
+      currentReal = ((realIndex % totalOriginal) + totalOriginal) % totalOriginal;
+      currentIndex = currentReal + 1;
+      if (animate) {
+        track.classList.remove('no-transition');
+        isTransitioning = true;
+      } else {
+        track.classList.add('no-transition');
+      }
+      track.style.transform = `translateX(-${currentIndex * 100}%)`;
+      updateDots();
+      if (!animate) {
+        void track.offsetWidth;
+        track.classList.remove('no-transition');
+      }
+    }
+
+    function next() { goTo(currentReal + 1); }
+    function prev() { goTo(currentReal - 1); }
+
+    // При завершении transition — проверяем, не клон ли это
+    track.addEventListener('transitionend', () => {
+      isTransitioning = false;
+      // Если мы на clone-first (после последнего оригинального) — прыгаем на первый оригинальный
+      if (currentIndex === totalOriginal + 1) {
+        currentIndex = 1;
+        track.classList.add('no-transition');
+        track.style.transform = `translateX(-${currentIndex * 100}%)`;
+        void track.offsetWidth;
+        track.classList.remove('no-transition');
+      }
+      // Если мы на clone-last (перед первым оригинальным) — прыгаем на последний оригинальный
+      else if (currentIndex === 0) {
+        currentIndex = totalOriginal;
+        track.classList.add('no-transition');
+        track.style.transform = `translateX(-${currentIndex * 100}%)`;
+        void track.offsetWidth;
+        track.classList.remove('no-transition');
       }
     });
 
-    profileModal.classList.add('open');
-  }
+    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); prev(); resetAutoplay(); });
+    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); next(); resetAutoplay(); });
 
-  document.getElementById('close-profile-modal').addEventListener('click', () => {
-    profileModal.classList.remove('open');
-  });
-  profileModal.addEventListener('click', (e) => {
-    if (e.target === profileModal) profileModal.classList.remove('open');
-  });
+    dots.forEach((dot, i) => {
+      dot.addEventListener('click', () => { goTo(i); resetAutoplay(); });
+    });
 
-  // Клик по аватару/юзернейму в посте
-  feed.addEventListener('click', (e) => {
-    const authorInfo = e.target.closest('.author-info');
-    if (authorInfo && authorInfo.dataset.userId) {
-      openProfileModal(authorInfo.dataset.userId);
-      return;
+    function startAutoplay() {
+      autoplayInterval = setInterval(next, 5000);
     }
-  });
+    function resetAutoplay() {
+      clearInterval(autoplayInterval);
+      startAutoplay();
+    }
 
-  // Клик по аватару в своём профиле
-  document.getElementById('profile-avatar').addEventListener('click', () => {
-    if (currentUser) openProfileModal(currentUser.id);
-  });
+    // Touch/swipe
+    let touchStartX = 0;
+    track.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+    track.addEventListener('touchend', (e) => {
+      const diff = touchStartX - e.changedTouches[0].screenX;
+      if (Math.abs(diff) < 50) return;
+      if (diff > 0) next(); else prev();
+      resetAutoplay();
+    }, { passive: true });
+
+    startAutoplay();
+  }
+  initInfiniteCarousel();
 
   // ============================================
   // NAVIGATION
@@ -964,104 +1046,103 @@ document.addEventListener('DOMContentLoaded', async () => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
       const tab = link.dataset.tab;
+      if (!tab) {
+        // Это кнопка "Создать"
+        if (!currentUser) { showAuthModal('signin'); return; }
+        document.getElementById('create-modal').classList.add('open');
+        return;
+      }
 
-      if (tab === 'saved' && !currentUser) {
-        showAuthModal('signin');
-        showToast('Войдите для использования');
-        return;
-      }
-      if (tab === 'profile' && !currentUser) {
-        showAuthModal('signin');
-        showToast('Войдите для использования');
-        return;
-      }
+      if (tab === 'saved' && !currentUser) { showAuthModal('signin'); showToast('Войдите для использования'); return; }
+      if (tab === 'profile' && !currentUser) { showAuthModal('signin'); showToast('Войдите для использования'); return; }
 
       animateClick(link);
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       link.classList.add('active');
-
-      // Обновляем индикатор
       setTimeout(updateSidebarIndicator, 10);
 
-      const posts = Array.from(document.querySelectorAll('.post'));
-      const bannersCarousel = document.querySelector('.banners-carousel');
-      const contentElements = [searchBar, storiesBar, profileView, bannersCarousel, ...posts].filter(el => el && !el.hidden);
+      // Скрываем все секции
+      searchBar.hidden = true;
+      bannersCarousel.hidden = true;
+      storiesBar.hidden = true;
+      postsContainer.hidden = true;
+      profileView.hidden = true;
+      otherProfileView.hidden = true;
 
-      contentElements.forEach(el => {
-        el.style.transition = 'opacity 0.2s, filter 0.2s';
-        el.style.opacity = '0';
-        el.style.filter = 'blur(10px)';
-      });
-
-      setTimeout(() => {
-        contentElements.forEach(el => {
-          el.style.opacity = '1';
-          el.style.filter = '';
-          el.style.transition = '';
-        });
-
-        searchBar.hidden = true;
-        profileView.hidden = true;
+      if (tab === 'home') {
+        bannersCarousel.hidden = false;
         storiesBar.hidden = false;
-        if (bannersCarousel) bannersCarousel.hidden = false;
-        posts.forEach(p => (p.hidden = false));
-
-        if (tab === 'search') {
-          searchBar.hidden = false;
-          searchInput.focus();
-          triggerTabAnimation([searchBar, bannersCarousel, storiesBar, ...posts].filter(Boolean));
-        } else if (tab === 'saved') {
-          storiesBar.hidden = true;
-          if (bannersCarousel) bannersCarousel.hidden = true;
-          let count = 0;
-          posts.forEach(p => {
-            const isSaved = userSavedPosts.has(p.dataset.postId);
-            p.hidden = !isSaved;
-            if (isSaved) count++;
-          });
-          if (!count) showToast('В избранном пока пусто');
-          triggerTabAnimation(posts);
-        } else if (tab === 'profile') {
-          storiesBar.hidden = true;
-          if (bannersCarousel) bannersCarousel.hidden = true;
-          posts.forEach(p => (p.hidden = true));
-          profileGrid.innerHTML = '';
-          document.querySelectorAll('.post .media-wrap img.active, .post .media-wrap.single-image img').forEach(img => {
+        postsContainer.hidden = false;
+        triggerTabAnimation([bannersCarousel, storiesBar, ...Array.from(postsContainer.children)]);
+      } else if (tab === 'search') {
+        searchBar.hidden = false;
+        bannersCarousel.hidden = false;
+        storiesBar.hidden = false;
+        postsContainer.hidden = false;
+        searchInput.focus();
+        triggerTabAnimation([searchBar, bannersCarousel, storiesBar, ...Array.from(postsContainer.children)]);
+      } else if (tab === 'saved') {
+        postsContainer.hidden = false;
+        let count = 0;
+        Array.from(postsContainer.children).forEach(p => {
+          const isSaved = userSavedPosts.has(p.dataset.postId);
+          p.hidden = !isSaved;
+          if (isSaved) count++;
+        });
+        if (!count) showToast('В избранном пока пусто');
+        triggerTabAnimation(Array.from(postsContainer.children).filter(p => !p.hidden));
+      } else if (tab === 'profile') {
+        profileView.hidden = false;
+        profileGrid.innerHTML = '';
+        postsContainer.querySelectorAll('.media-wrap img').forEach(img => {
+          if (img.closest('.post').dataset.authorId === currentUser.id) {
             const thumb = document.createElement('img');
             thumb.src = img.src;
             profileGrid.appendChild(thumb);
-          });
-          profileView.hidden = false;
-          triggerTabAnimation([profileView]);
-        } else {
-          triggerTabAnimation([bannersCarousel, storiesBar, ...posts].filter(Boolean));
-        }
-      }, 150);
+          }
+        });
+        triggerTabAnimation([profileView]);
+      }
     });
   });
 
+  // ============================================
+  // SEARCH
+  // ============================================
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.toLowerCase().trim();
-    document.querySelectorAll('.post').forEach(post => {
+    postsContainer.querySelectorAll('.post').forEach(post => {
       const cap = post.querySelector('.caption');
       const match = post.dataset.author.toLowerCase().includes(q) ||
                     (cap && cap.textContent.toLowerCase().includes(q));
       post.hidden = !match;
     });
   });
-
   document.getElementById('clear-search').addEventListener('click', () => {
     searchInput.value = '';
-    document.querySelectorAll('.post').forEach(p => (p.hidden = false));
+    postsContainer.querySelectorAll('.post').forEach(p => (p.hidden = false));
     searchInput.focus();
   });
 
   // ============================================
   // POST ACTIONS
   // ============================================
-  feed.addEventListener('click', async (e) => {
+  postsContainer.addEventListener('click', async (e) => {
     const post = e.target.closest('.post');
     if (!post) return;
+
+    // Клик по автору → просмотр чужого профиля
+    const authorInfo = e.target.closest('.author-info');
+    if (authorInfo && authorInfo.dataset.userId) {
+      const userId = authorInfo.dataset.userId;
+      if (currentUser && userId === currentUser.id) {
+        // Свой профиль — переключаемся на вкладку профиль
+        document.querySelector('.nav-item[data-tab="profile"]').click();
+      } else {
+        openOtherProfile(userId);
+      }
+      return;
+    }
 
     const likeBtn = e.target.closest('.like-btn');
     if (likeBtn) {
@@ -1111,7 +1192,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  feed.addEventListener('dblclick', async (e) => {
+  postsContainer.addEventListener('dblclick', async (e) => {
     const wrap = e.target.closest('.media-wrap');
     if (!wrap) return;
     const post = wrap.closest('.post');
@@ -1123,7 +1204,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const heart = wrap.querySelector('.big-heart');
     if (heart) {
       heart.classList.add('pop');
-      setTimeout(() => heart.classList.remove('pop'), 900);
+      setTimeout(() => heart.classList.remove('pop'), 800);
     }
   });
 
@@ -1165,7 +1246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!error) el.remove();
   }
 
-  feed.addEventListener('submit', async (e) => {
+  postsContainer.addEventListener('submit', async (e) => {
     if (!e.target.classList.contains('comment-form')) return;
     e.preventDefault();
     if (!currentUser) { showAuthModal('signin'); return; }
@@ -1182,7 +1263,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     else showToast('Ошибка комментария');
   });
 
+  // ============================================
+  // ПРОСМОТР ЧУЖОГО ПРОФИЛЯ (отдельная страница)
+  // ============================================
+  async function openOtherProfile(userId) {
+    // Загружаем профиль
+    const { data: profile } = await supabase
+      .from('profiles').select('username, bio, avatar_url')
+      .eq('id', userId).single();
+    if (!profile) { showToast('Профиль не найден'); return; }
+
+    document.getElementById('other-profile-username').textContent = profile.username;
+    document.getElementById('other-profile-bio').textContent = profile.bio || 'Нет описания';
+    document.getElementById('other-profile-avatar').src = getAvatarUrl(profile.username, profile.avatar_url);
+
+    // Скрываем всё остальное
+    searchBar.hidden = true;
+    bannersCarousel.hidden = true;
+    storiesBar.hidden = true;
+    postsContainer.hidden = true;
+    profileView.hidden = true;
+    otherProfileView.hidden = false;
+
+    // Загружаем посты пользователя
+    otherProfileGrid.innerHTML = '';
+    const { data: posts } = await supabase
+      .from('posts')
+      .select('id, post_files (file_url, file_type)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    (posts || []).forEach(p => {
+      const img = (p.post_files || []).find(f => f.file_type === 'image');
+      if (img) {
+        const imgEl = document.createElement('img');
+        imgEl.src = img.file_url;
+        imgEl.dataset.postId = p.id;
+        otherProfileGrid.appendChild(imgEl);
+      }
+    });
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    triggerTabAnimation([otherProfileView]);
+  }
+
+  document.getElementById('back-from-profile').addEventListener('click', () => {
+    // Возвращаемся на главную
+    otherProfileView.hidden = true;
+    document.querySelector('.nav-item[data-tab="home"]').click();
+  });
+
+  // ============================================
   // EDIT COMMENT
+  // ============================================
   const editCommentModal = document.getElementById('edit-comment-modal');
   const editCommentText = document.getElementById('edit-comment-text');
   let currentEditId = null;
@@ -1203,6 +1336,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!text) return;
     const btn = document.getElementById('save-edit-btn');
     btn.disabled = true;
+    btn.textContent = 'Сохранение...';
     const { error } = await supabase.from('comments').update({ text }).eq('id', currentEditId);
     if (!error) {
       editCommentModal.classList.remove('open');
@@ -1212,9 +1346,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Ошибка обновления');
     }
     btn.disabled = false;
+    btn.textContent = 'Сохранить';
   });
 
+  // ============================================
   // SHARE
+  // ============================================
   const shareModal = document.getElementById('share-modal');
   let currentShareId = null;
 
@@ -1248,7 +1385,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // ============================================
   // EDIT PROFILE
+  // ============================================
   const editProfileModal = document.getElementById('edit-profile-modal');
   const editProfileForm = document.getElementById('edit-profile-form');
   const avatarInput = document.getElementById('avatar-input');
@@ -1281,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function updateBioCounter() {
     const len = bioTextarea.value.length;
     bioCounter.textContent = `${len} / 150`;
-    bioCounter.style.color = len > 140 ? 'var(--pink)' : 'var(--muted)';
+    bioCounter.style.color = len > 140 ? '#b91c1c' : 'var(--muted)';
   }
 
   avatarInput.addEventListener('change', (e) => {
@@ -1348,7 +1487,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // ============================================
   // CREATE POST
+  // ============================================
   const createModal = document.getElementById('create-modal');
   const createForm = document.getElementById('create-post-form');
   const uploadArea = document.getElementById('upload-area');
@@ -1365,7 +1506,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('open-create-btn').addEventListener('click', (e) => {
     e.preventDefault();
-    if (!currentUser) { showAuthModal('signin'); showToast('Войдите для создания'); return; }
+    if (!currentUser) { showAuthModal('signin'); return; }
     createModal.classList.add('open');
   });
 
@@ -1544,112 +1685,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   updatePublishButton();
 
-  // STORIES
-  const storyModal = document.getElementById('story-modal');
-  const storyImg = document.getElementById('story-image');
-  const storyUser = document.getElementById('story-username');
-  const storyBar = document.getElementById('story-bar');
-  let storyTimeout;
-
-  storiesBar.addEventListener('click', (e) => {
-    if (e.target.tagName !== 'IMG') return;
-    storyImg.src = e.target.dataset.story;
-    storyUser.textContent = e.target.dataset.user;
-    e.target.classList.add('seen');
-    storyModal.classList.add('open');
-    storyBar.style.transition = 'none';
-    storyBar.style.width = '0%';
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        storyBar.style.transition = 'width 4s linear';
-        storyBar.style.width = '100%';
-      });
-    });
-    clearTimeout(storyTimeout);
-    storyTimeout = setTimeout(closeStory, 4000);
-  });
-
-  function closeStory() {
-    storyModal.classList.remove('open');
-    clearTimeout(storyTimeout);
-  }
-  document.getElementById('close-story-btn').addEventListener('click', closeStory);
-  storyModal.addEventListener('click', (e) => { if (e.target === storyModal) closeStory(); });
-
-  // CAROUSEL BANNERS
-  const bannersTrack = document.getElementById('banners-track');
-  if (bannersTrack) {
-    const bannerCards = bannersTrack.querySelectorAll('.banner-card');
-    const prevBtn = document.getElementById('carousel-prev');
-    const nextBtn = document.getElementById('carousel-next');
-    const dotsContainer = document.getElementById('carousel-dots');
-    let currentBanner = 0;
-    let autoplayInterval;
-
-    bannerCards.forEach((_, idx) => {
-      const dot = document.createElement('button');
-      dot.className = 'carousel-dot' + (idx === 0 ? ' active' : '');
-      dot.addEventListener('click', () => {
-        bannersTrack.classList.add('transitioning');
-        goToBanner(idx);
-        resetAutoplay();
-        setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
-      });
-      dotsContainer.appendChild(dot);
-    });
-
-    function updateUI() {
-      dotsContainer.querySelectorAll('.carousel-dot').forEach((d, i) => d.classList.toggle('active', i === currentBanner));
-      prevBtn.disabled = currentBanner === 0;
-      nextBtn.disabled = currentBanner === bannerCards.length - 1;
-    }
-    function goToBanner(i) {
-      if (i < 0 || i >= bannerCards.length) return;
-      currentBanner = i;
-      bannersTrack.style.transform = `translateX(-${currentBanner * 100}%)`;
-      updateUI();
-    }
-    function nextBanner() {
-      goToBanner(currentBanner < bannerCards.length - 1 ? currentBanner + 1 : 0);
-    }
-    function prevBanner() {
-      goToBanner(currentBanner > 0 ? currentBanner - 1 : bannerCards.length - 1);
-    }
-
-    prevBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      bannersTrack.classList.add('transitioning');
-      prevBanner();
-      resetAutoplay();
-      setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
-    });
-    nextBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      bannersTrack.classList.add('transitioning');
-      nextBanner();
-      resetAutoplay();
-      setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
-    });
-
-    function startAutoplay() { autoplayInterval = setInterval(nextBanner, 5000); }
-    function resetAutoplay() { clearInterval(autoplayInterval); startAutoplay(); }
-
-    let touchStartX = 0;
-    bannersTrack.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
-    bannersTrack.addEventListener('touchend', (e) => {
-      const diff = touchStartX - e.changedTouches[0].screenX;
-      if (Math.abs(diff) < 50) return;
-      bannersTrack.classList.add('transitioning');
-      if (diff > 0) nextBanner(); else prevBanner();
-      resetAutoplay();
-      setTimeout(() => bannersTrack.classList.remove('transitioning'), 600);
-    }, { passive: true });
-
-    updateUI();
-    startAutoplay();
-  }
-
+  // INIT
   try { await initAuth(); } catch (err) { console.error(err); }
 });
