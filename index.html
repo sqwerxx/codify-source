@@ -32,40 +32,47 @@
     <video src="on_launch_anim.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
   </div>
 
-  <div class="app">
-    <nav class="sidebar">
+  <div class="app" id="app">
+    <!-- Кнопка toggle sidebar (только на десктопе) -->
+    <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Скрыть меню">
+      <i class="bi bi-list"></i>
+    </button>
+
+    <nav class="sidebar" id="sidebar">
       <div class="sidebar-indicator" id="sidebar-indicator"></div>
-      <div class="logo stagger" style="--i:0">Codify</div>
-      <a href="#" class="nav-item active stagger" style="--i:1" data-tab="home">
+      <div class="logo">Codify</div>
+      <a href="#" class="nav-item active" data-tab="home">
         <i class="bi bi-house"></i>
         <span>Главная</span>
       </a>
-      <a href="#" class="nav-item stagger" style="--i:2" data-tab="search">
+      <a href="#" class="nav-item" data-tab="search">
         <i class="bi bi-search"></i>
         <span>Поиск</span>
       </a>
-      <a href="#" class="nav-item stagger" style="--i:3" id="open-create-btn">
+      <a href="#" class="nav-item" id="open-create-btn">
         <i class="bi bi-plus-square"></i>
         <span>Создать</span>
       </a>
-      <a href="#" class="nav-item stagger" style="--i:4" data-tab="saved">
+      <a href="#" class="nav-item" data-tab="saved">
         <i class="bi bi-bookmark"></i>
         <span>Избранное</span>
       </a>
-      <a href="#" class="nav-item stagger" style="--i:5" data-tab="profile">
+      <a href="#" class="nav-item" data-tab="profile">
         <i class="bi bi-person"></i>
         <span>Профиль</span>
       </a>
     </nav>
 
     <main class="feed" id="feed">
+      <!-- Поиск -->
       <div class="search-bar" id="search-bar" hidden>
         <i class="bi bi-search search-icon"></i>
         <input type="text" id="search-input" placeholder="Поиск по автору или тегам...">
         <button id="clear-search"><i class="bi bi-x"></i></button>
       </div>
 
-      <div class="banners-carousel stagger" style="--i:0">
+      <!-- Баннеры (бесконечная карусель) -->
+      <div class="banners-carousel" id="banners-carousel">
         <div class="banners-wrapper">
           <div class="banners-viewport">
             <div class="banners-track" id="banners-track">
@@ -84,21 +91,42 @@
         <div class="carousel-dots" id="carousel-dots"></div>
       </div>
 
-      <div class="stories stagger" style="--i:1" id="stories-bar"></div>
+      <!-- Stories -->
+      <div class="stories" id="stories-bar"></div>
 
+      <!-- Контейнер для постов (по умолчанию) -->
+      <div class="posts-container" id="posts-container"></div>
+
+      <!-- Просмотр своего профиля -->
       <section class="profile-view" id="profile-view" hidden>
         <div class="profile-header">
-          <img id="profile-avatar" src="https://ui-avatars.com/api/?background=a3e635&color=000&name=U" alt="">
+          <img id="profile-avatar" src="" alt="">
           <div class="profile-info">
             <h2 id="profile-username">my_profile</h2>
-            <p id="profile-bio">Editorial & Tech Aesthetic</p>
-            <div class="profile-actions" id="profile-actions">
+            <p id="profile-bio">Нет описания</p>
+            <div class="profile-actions">
               <button class="edit-profile-btn" id="edit-profile-btn">Редактировать профиль</button>
               <button class="logout-btn" id="logout-btn">Выйти</button>
             </div>
           </div>
         </div>
         <div class="profile-grid" id="profile-grid"></div>
+      </section>
+
+      <!-- Просмотр чужого профиля (полноэкранный) -->
+      <section class="other-profile-view" id="other-profile-view" hidden>
+        <button class="back-btn" id="back-from-profile">
+          <i class="bi bi-arrow-left"></i>
+          <span>Назад</span>
+        </button>
+        <div class="profile-header">
+          <img id="other-profile-avatar" src="" alt="">
+          <div class="profile-info">
+            <h2 id="other-profile-username"></h2>
+            <p id="other-profile-bio"></p>
+          </div>
+        </div>
+        <div class="profile-grid" id="other-profile-grid"></div>
       </section>
     </main>
   </div>
@@ -142,7 +170,7 @@
         </a>
         <a class="share-btn" data-share="twitter" target="_blank" rel="noopener">
           <i class="bi bi-twitter-x"></i>
-          <span>X / Twitter</span>
+          <span>X</span>
         </a>
         <a class="share-btn" data-share="whatsapp" target="_blank" rel="noopener">
           <i class="bi bi-whatsapp"></i>
@@ -168,21 +196,6 @@
     </div>
   </div>
 
-  <!-- ПРОСМОТР ЧУЖОГО ПРОФИЛЯ -->
-  <div class="modal profile-modal-view" id="profile-modal">
-    <div class="profile-modal-container">
-      <button class="profile-modal-close" id="close-profile-modal"><i class="bi bi-x"></i></button>
-      <div class="profile-modal-header">
-        <img id="pm-avatar" src="" alt="">
-        <div>
-          <h2 id="pm-username"></h2>
-          <p id="pm-bio"></p>
-        </div>
-      </div>
-      <div class="profile-modal-grid" id="pm-grid"></div>
-    </div>
-  </div>
-
   <!-- РЕДАКТИРОВАНИЕ КОММЕНТАРИЯ -->
   <div class="edit-modal" id="edit-comment-modal">
     <div class="edit-container">
@@ -205,7 +218,7 @@
       <form id="edit-profile-form">
         <div class="avatar-upload">
           <div class="avatar-preview">
-            <img id="avatar-preview-img" src="https://ui-avatars.com/api/?background=a3e635&color=000&name=U" alt="">
+            <img id="avatar-preview-img" src="" alt="">
           </div>
           <label class="avatar-change-btn">
             Изменить фото
