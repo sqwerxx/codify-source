@@ -357,7 +357,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         body: JSON.stringify(tgUser)
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.token_hash) throw new Error(data.error || 'Не удалось войти через Telegram');
+      if (!res.ok || !data.token_hash) {
+        const reason = data.error || data.message || `ошибка ${res.status}`;
+        throw new Error(`Не удалось войти через Telegram: ${reason}`);
+      }
       const { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
       if (error) throw error;
       hideAuthModal();
@@ -622,9 +625,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const files = (post.post_files || []).sort((a, b) => a.sort_order - b.sort_order);
     // делим один раз по типу: фото и видео — в карусель, музыка — в плеер, остальное — карточками
     const mediaFiles = [], audioFiles = [], otherFiles = [];
+    let projectFile = null;
     files.forEach(f => {
       const mime = f.mime_type || '';
-      if (f.file_type === 'image' || mime.startsWith('image/') || mime.startsWith('video/')) mediaFiles.push(f);
+      if (mime === 'application/x-codify-project') projectFile = f;
+      else if (f.file_type === 'image' || mime.startsWith('image/') || mime.startsWith('video/')) mediaFiles.push(f);
       else if (mime.startsWith('audio/')) audioFiles.push(f);
       else otherFiles.push(f);
     });
@@ -672,6 +677,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>`;
     }
 
+    let projectHTML = '';
+    if (projectFile) {
+      projectHTML = `
+        <div class="project-card" data-project-url="${escapeHTML(projectFile.file_url)}" tabindex="0" role="button" aria-label="Открыть проект">
+          <div class="project-card-head">
+            <div class="project-card-title">
+              <i class="bi bi-code-square"></i>
+              <strong class="project-name">Загрузка...</strong>
+              <span class="lang-badge">CODE</span>
+            </div>
+            <span class="project-open-hint">Открыть <i class="bi bi-arrow-up-right"></i></span>
+          </div>
+          <pre class="project-card-code"><code>// загрузка...</code></pre>
+        </div>`;
+    }
+
     article.innerHTML = `
       <header>
         <div class="author-info" data-user-id="${post.user_id}">
@@ -682,6 +703,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ${mediaHTML}
       ${audiosHTML}
       ${filesHTML}
+      ${projectHTML}
       <div class="content">
         <div class="actions">
           <div class="actions-left">
@@ -724,6 +746,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     article.querySelectorAll('.audio-player').forEach(initAudioPlayer);
     const carousel = article.querySelector('.media-carousel');
     if (carousel) initMediaCarousel(carousel);
+    const projectCard = article.querySelector('.project-card');
+    if (projectCard) initProjectCard(projectCard);
   }
 
   // AUDIO PLAYER
@@ -928,8 +952,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadStories() {
     showLoader(storiesBar);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: stories } = await supabase
       .from('stories').select('*')
+      .gte('created_at', since)
       .order('created_at', { ascending: false }).limit(10);
     hideLoader(storiesBar);
     storiesBar.innerHTML = '';
@@ -940,6 +966,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       img.dataset.story = story.image_url;
       storiesBar.appendChild(img);
     });
+
+    // Кнопка «добавить историю» живёт в конце ленты историй
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'story-add';
+    addBtn.title = 'Добавить историю';
+    addBtn.innerHTML = '<i class="bi bi-plus-lg"></i>';
+    addBtn.addEventListener('click', () => {
+      if (!currentUser) { showAuthModal('signin'); return; }
+      resetUpload();
+      createModal.classList.add('open');
+      setCreateType('story');
+    });
+    storiesBar.appendChild(addBtn);
   }
 
   const storyModal = document.getElementById('story-modal');
@@ -1607,6 +1647,148 @@ document.addEventListener('DOMContentLoaded', async () => {
   let selectedImage = null;
   let selectedFiles = [];
 
+  // ============================================
+  // ТИП ПУБЛИКАЦИИ: ПОСТ / ИСТОРИЯ / ПРОЕКТ
+  // ============================================
+  let createType = 'post';
+  const createTabs = document.getElementById('create-tabs');
+  const projectEditor = document.getElementById('project-editor');
+  const projectTitleInput = document.getElementById('project-title');
+  const projectLangSelect = document.getElementById('project-language');
+  const projectCode = document.getElementById('project-code');
+  const projectGutter = document.getElementById('editor-gutter');
+  const projectOutput = document.getElementById('project-output');
+  const editorLangLabel = document.getElementById('editor-lang');
+  const draftList = document.getElementById('draft-list');
+
+  const LANG_FILES = {
+    javascript: 'main.js', typescript: 'main.ts', python: 'main.py', html: 'index.html',
+    css: 'style.css', java: 'Main.java', csharp: 'Program.cs', cpp: 'main.cpp',
+    go: 'main.go', rust: 'main.rs', php: 'index.php', ruby: 'main.rb',
+    swift: 'main.swift', kotlin: 'Main.kt', sql: 'query.sql', bash: 'script.sh', json: 'data.json'
+  };
+
+  function syncGutter() {
+    const total = projectCode.value.split('\n').length;
+    let html = '';
+    for (let i = 1; i <= total; i++) html += i + '\n';
+    projectGutter.textContent = html;
+    projectGutter.scrollTop = projectCode.scrollTop;
+  }
+
+  function updateEditorLang() {
+    editorLangLabel.textContent = LANG_FILES[projectLangSelect.value] || 'main.txt';
+  }
+
+  function setCreateType(type) {
+    createType = type;
+    createTabs.querySelectorAll('.create-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.type === type);
+    });
+    createForm.classList.toggle('mode-project', type === 'project');
+    projectEditor.hidden = type !== 'project';
+    uploadArea.hidden = type === 'project';
+    fileInput.accept = type === 'story' ? 'image/*' : '*/*';
+    uploadInfo.classList.remove('error');
+    uploadInfo.textContent = type === 'story' ? 'История видна 24 часа. Нужно одно фото.' : '';
+    updatePublishButton();
+  }
+
+  createTabs.addEventListener('click', (e) => {
+    const tab = e.target.closest('.create-tab');
+    if (tab) setCreateType(tab.dataset.type);
+  });
+
+  projectCode.addEventListener('input', () => { syncGutter(); updatePublishButton(); });
+  projectCode.addEventListener('scroll', () => { projectGutter.scrollTop = projectCode.scrollTop; });
+  projectCode.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = projectCode.selectionStart;
+      const end = projectCode.selectionEnd;
+      projectCode.value = projectCode.value.slice(0, start) + '  ' + projectCode.value.slice(end);
+      projectCode.selectionStart = projectCode.selectionEnd = start + 2;
+      syncGutter();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runProjectCode(projectLangSelect.value, projectCode.value, projectOutput);
+    }
+  });
+  projectLangSelect.addEventListener('change', updateEditorLang);
+  document.getElementById('run-code-btn').addEventListener('click', () => {
+    runProjectCode(projectLangSelect.value, projectCode.value, projectOutput);
+  });
+  document.getElementById('clear-terminal').addEventListener('click', () => {
+    projectOutput.innerHTML = '';
+  });
+
+  // Черновики проектов живут в localStorage
+  const DRAFT_KEY = 'codify_project_drafts';
+
+  function readDrafts() {
+    try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function writeDrafts(list) {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function renderDrafts() {
+    const drafts = readDrafts();
+    draftList.innerHTML = '';
+    if (drafts.length === 0) {
+      draftList.innerHTML = '<div class="draft-empty">Черновиков пока нет</div>';
+      return;
+    }
+    drafts.forEach((draft, idx) => {
+      const row = document.createElement('div');
+      row.className = 'draft-item';
+      row.innerHTML = `
+        <span class="draft-name">${escapeHTML(draft.title || 'Без названия')}</span>
+        <span class="lang-badge">${escapeHTML(langLabel(draft.language))}</span>
+        <span class="draft-date">${new Date(draft.savedAt).toLocaleDateString('ru-RU')}</span>
+        <button type="button" class="draft-del" aria-label="Удалить"><i class="bi bi-x"></i></button>`;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.draft-del')) {
+          const list = readDrafts();
+          list.splice(idx, 1);
+          writeDrafts(list);
+          renderDrafts();
+          return;
+        }
+        projectTitleInput.value = draft.title || '';
+        projectLangSelect.value = draft.language || 'javascript';
+        projectCode.value = draft.code || '';
+        updateEditorLang();
+        syncGutter();
+        updatePublishButton();
+        draftList.hidden = true;
+      });
+      draftList.appendChild(row);
+    });
+  }
+
+  document.getElementById('drafts-toggle').addEventListener('click', () => {
+    draftList.hidden = !draftList.hidden;
+    if (!draftList.hidden) renderDrafts();
+  });
+  document.getElementById('save-draft-btn').addEventListener('click', () => {
+    if (!projectCode.value.trim()) { showToast('Сначала напиши код'); return; }
+    const drafts = readDrafts();
+    drafts.unshift({
+      title: projectTitleInput.value.trim(),
+      language: projectLangSelect.value,
+      code: projectCode.value,
+      savedAt: Date.now()
+    });
+    writeDrafts(drafts.slice(0, 20));
+    renderDrafts();
+    showToast('Черновик сохранён');
+  });
+
+  updateEditorLang();
+  syncGutter();
+
   document.getElementById('open-create-btn').addEventListener('click', (e) => {
     e.preventDefault();
     if (!currentUser) { showAuthModal('signin'); return; }
@@ -1636,6 +1818,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handleFiles(files) {
     uploadInfo.classList.remove('error');
     for (const file of files) {
+      if (createType === 'story' && !file.type.startsWith('image/')) {
+        uploadInfo.textContent = 'Для истории годится только фото';
+        uploadInfo.classList.add('error');
+        continue;
+      }
       if (file.size > MAX_FILE_SIZE) {
         uploadInfo.textContent = `Файл "${file.name}" больше 10МБ`;
         uploadInfo.classList.add('error');
@@ -1701,6 +1888,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function updatePublishButton() {
+    if (createType === 'project') {
+      publishBtn.disabled = !projectCode.value.trim();
+      return;
+    }
     publishBtn.disabled = !(selectedImage || selectedFiles.length > 0);
   }
 
@@ -1712,7 +1903,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     uploadPlaceholder.style.display = 'flex';
     uploadInfo.textContent = '';
     uploadInfo.classList.remove('error');
+    projectTitleInput.value = '';
+    projectCode.value = '';
+    projectOutput.innerHTML = '<div class="terminal-line muted">Готово к запуску.</div>';
+    draftList.hidden = true;
     createForm.reset();
+    updateEditorLang();
+    syncGutter();
+    setCreateType('post');
     updatePublishButton();
   }
 
@@ -1720,6 +1918,95 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     if (!currentUser) { showAuthModal('signin'); return; }
     const caption = document.getElementById('post-caption').value.trim();
+
+    // ПРОЕКТ
+    if (createType === 'project') {
+      if (!projectCode.value.trim()) {
+        uploadInfo.textContent = 'Напиши код проекта';
+        uploadInfo.classList.add('error');
+        return;
+      }
+      publishBtn.disabled = true;
+      publishBtn.textContent = 'Публикация...';
+      showLoader(createModal);
+      try {
+        const project = {
+          title: projectTitleInput.value.trim() || 'Без названия',
+          language: projectLangSelect.value,
+          code: projectCode.value
+        };
+        const { data: postData, error: postError } = await supabase.from('posts')
+          .insert({ user_id: currentUser.id, caption, image_url: 'placeholder' })
+          .select().single();
+        if (postError) throw postError;
+
+        const blob = new Blob([JSON.stringify(project)], { type: 'application/json' });
+        const filePath = `${currentUser.id}/${postData.id}/project_${Date.now()}.json`;
+        const { error: uploadError } = await supabase.storage.from('posts')
+          .upload(filePath, blob, { contentType: 'application/json' });
+        if (uploadError) throw uploadError;
+        const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
+
+        const { error: fileError } = await supabase.from('post_files').insert({
+          post_id: postData.id, file_url: urlData.publicUrl, file_name: project.title,
+          file_type: 'file', file_size: blob.size,
+          mime_type: 'application/x-codify-project', sort_order: 0
+        });
+        if (fileError) throw fileError;
+
+        await supabase.from('posts').update({ image_url: urlData.publicUrl }).eq('id', postData.id);
+        resetUpload();
+        createModal.classList.remove('open');
+        showToast('Проект опубликован');
+      } catch (error) {
+        console.error(error);
+        showToast('Ошибка публикации: ' + (error.message || ''));
+      } finally {
+        publishBtn.disabled = false;
+        publishBtn.textContent = 'Опубликовать';
+        hideLoader(createModal);
+      }
+      return;
+    }
+
+    // ИСТОРИЯ
+    if (createType === 'story') {
+      if (!selectedImage) {
+        uploadInfo.textContent = 'Для истории нужно фото';
+        uploadInfo.classList.add('error');
+        return;
+      }
+      publishBtn.disabled = true;
+      publishBtn.textContent = 'Публикация...';
+      showLoader(createModal);
+      try {
+        const ext = selectedImage.name.split('.').pop();
+        const filePath = `${currentUser.id}/story_${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from('posts').upload(filePath, selectedImage);
+        if (error) throw error;
+        const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
+        const { error: storyError } = await supabase.from('stories').insert({
+          user_id: currentUser.id,
+          image_url: urlData.publicUrl,
+          username: currentUser.username || 'user'
+        });
+        if (storyError) throw storyError;
+        resetUpload();
+        createModal.classList.remove('open');
+        await loadStories();
+        showToast('История опубликована');
+      } catch (error) {
+        console.error(error);
+        showToast('Ошибка публикации: ' + (error.message || ''));
+      } finally {
+        publishBtn.disabled = false;
+        publishBtn.textContent = 'Опубликовать';
+        hideLoader(createModal);
+      }
+      return;
+    }
+
+    // ПОСТ
     if (!selectedImage && selectedFiles.length === 0) {
       uploadInfo.textContent = 'Добавь фото или файл';
       uploadInfo.classList.add('error');
@@ -1786,6 +2073,208 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
   updatePublishButton();
+
+  // ============================================
+  // ПРОЕКТЫ: КАРТОЧКА, ПРОСМОТР, ЗАПУСК
+  // ============================================
+  const PROJECT_LANGS = {
+    javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', html: 'HTML',
+    css: 'CSS', java: 'Java', csharp: 'C#', cpp: 'C++', go: 'Go', rust: 'Rust',
+    php: 'PHP', ruby: 'Ruby', swift: 'Swift', kotlin: 'Kotlin', sql: 'SQL',
+    bash: 'Bash', json: 'JSON'
+  };
+  const RUNNABLE = ['javascript', 'html', 'python'];
+
+  function langLabel(lang) {
+    return PROJECT_LANGS[lang] || String(lang || 'code').toUpperCase();
+  }
+
+  async function loadProject(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Не удалось загрузить проект');
+    const data = await res.json();
+    return {
+      title: data.title || 'Без названия',
+      language: data.language || 'javascript',
+      code: data.code || ''
+    };
+  }
+
+  function highlightInto(el, code, language) {
+    el.textContent = code;
+    const paint = () => {
+      if (!window.hljs) return;
+      try {
+        el.innerHTML = window.hljs.highlight(code, { language, ignoreIllegals: true }).value;
+      } catch (e) { el.textContent = code; }
+    };
+    if (window.hljs) paint();
+    else window.addEventListener('load', paint, { once: true });
+  }
+
+  async function initProjectCard(card) {
+    card.classList.add('loading');
+    try {
+      const project = await loadProject(card.dataset.projectUrl);
+      card.classList.remove('loading');
+      card.querySelector('.project-name').textContent = project.title;
+      card.querySelector('.lang-badge').textContent = langLabel(project.language);
+      highlightInto(
+        card.querySelector('.project-card-code code'),
+        project.code.split('\n').slice(0, 14).join('\n'),
+        project.language
+      );
+      card.addEventListener('click', () => openProjectModal(project));
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openProjectModal(project);
+        }
+      });
+    } catch (error) {
+      card.classList.remove('loading');
+      card.querySelector('.project-name').textContent = 'Проект';
+      card.querySelector('.project-card-code code').textContent = '// Не удалось загрузить код';
+    }
+  }
+
+  function terminalLine(out, text, kind = 'log') {
+    const line = document.createElement('div');
+    line.className = 'terminal-line' + (kind !== 'log' ? ' ' + kind : '');
+    line.textContent = text;
+    out.appendChild(line);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  // Мост console из песочницы в окно вывода
+  const runFrames = new Map();
+  window.addEventListener('message', (event) => {
+    const job = runFrames.get(event.source);
+    if (!job || !event.data || !event.data.__codify) return;
+    terminalLine(job.out, event.data.text, event.data.type);
+  });
+
+  const CONSOLE_BRIDGE = `
+<script>
+  (function () {
+    var send = function (type, text) { parent.postMessage({ __codify: true, type: type, text: text }, '*'); };
+    var toText = function (list) {
+      return [].map.call(list, function (v) {
+        if (typeof v === 'object' && v !== null) { try { return JSON.stringify(v); } catch (e) { return String(v); } }
+        return String(v);
+      }).join(' ');
+    };
+    console.log = function () { send('log', toText(arguments)); };
+    console.info = console.log;
+    console.debug = console.log;
+    console.warn = function () { send('warn', toText(arguments)); };
+    console.error = function () { send('error', toText(arguments)); };
+    window.addEventListener('error', function (e) { send('error', e.message); });
+    window.addEventListener('unhandledrejection', function (e) {
+      send('error', 'Promise: ' + ((e.reason && e.reason.message) || e.reason));
+    });
+  })();
+<\/script>`;
+
+  // Код передаём в песочницу через base64: разметка из строк не ломает страницу
+  function toBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+    return btoa(binary);
+  }
+
+  function runWeb(kind, code, out) {
+    const html = kind === 'html'
+      ? `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<body>${code}`
+      : `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<script>try { new Function(new TextDecoder().decode(Uint8Array.from(atob('${toBase64(code)}'), function (c) { return c.charCodeAt(0); })))(); } catch (e) { console.error((e && e.message) || e); }<\/script>`;
+
+    const frame = document.createElement('iframe');
+    frame.className = 'run-frame';
+    frame.setAttribute('sandbox', 'allow-scripts allow-modals');
+
+    let preview = out.querySelector('.run-preview');
+    if (!preview) {
+      preview = document.createElement('div');
+      preview.className = 'run-preview';
+      out.prepend(preview);
+    }
+    preview.innerHTML = '';
+    preview.hidden = kind !== 'html';
+    preview.appendChild(frame);
+
+    runFrames.set(frame.contentWindow, { out });
+    frame.srcdoc = html;
+  }
+
+  let pyodidePromise = null;
+  function loadPython() {
+    if (pyodidePromise) return pyodidePromise;
+    const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/';
+    pyodidePromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = PYODIDE_URL + 'pyodide.js';
+      script.onload = () => window.loadPyodide({ indexURL: PYODIDE_URL }).then(resolve, reject);
+      script.onerror = () => reject(new Error('Не удалось загрузить Python с CDN'));
+      document.head.appendChild(script);
+    });
+    return pyodidePromise;
+  }
+
+  async function runPython(code, out) {
+    terminalLine(out, 'Загружаю Python (первый раз ~10 МБ)...', 'muted');
+    const py = await loadPython();
+    py.setStdout({ batched: (text) => terminalLine(out, text) });
+    py.setStderr({ batched: (text) => terminalLine(out, text, 'error') });
+    try {
+      await py.runPythonAsync(code);
+    } catch (error) {
+      terminalLine(out, (error && error.message) || String(error), 'error');
+    }
+  }
+
+  async function runProjectCode(language, code, out) {
+    out.innerHTML = '';
+    terminalLine(out, '$ run ' + (LANG_FILES[language] || 'main.txt'), 'muted');
+    try {
+      if (language === 'javascript' || language === 'html') runWeb(language, code, out);
+      else if (language === 'python') await runPython(code, out);
+      else terminalLine(out, `Запуск для ${langLabel(language)} пока недоступен. Код виден и копируется.`, 'warn');
+    } catch (error) {
+      terminalLine(out, (error && error.message) || String(error), 'error');
+    }
+  }
+
+  const projectModal = document.getElementById('project-modal');
+  let currentProject = null;
+
+  function openProjectModal(project) {
+    currentProject = project;
+    document.getElementById('pv-title').textContent = project.title;
+    document.getElementById('pv-lang').textContent = langLabel(project.language);
+    highlightInto(document.getElementById('pv-code'), project.code, project.language);
+    const out = document.getElementById('pv-output');
+    out.innerHTML = '';
+    terminalLine(out, RUNNABLE.includes(project.language)
+      ? 'Готово к запуску.'
+      : `Запуск для ${langLabel(project.language)} недоступен.`, 'muted');
+    projectModal.classList.add('open');
+  }
+
+  document.getElementById('pv-run').addEventListener('click', () => {
+    if (!currentProject) return;
+    runProjectCode(currentProject.language, currentProject.code, document.getElementById('pv-output'));
+  });
+  document.getElementById('pv-copy').addEventListener('click', async () => {
+    if (!currentProject) return;
+    try {
+      await navigator.clipboard.writeText(currentProject.code);
+      showToast('Код скопирован');
+    } catch (error) {
+      showToast('Не удалось скопировать');
+    }
+  });
+  document.getElementById('pv-close').addEventListener('click', () => projectModal.classList.remove('open'));
 
   // INIT
   try { await initAuth(); } catch (err) { console.error(err); }

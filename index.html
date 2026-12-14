@@ -18,6 +18,10 @@
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
+  <!-- Подсветка кода в проектах -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+
   <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit" async defer></script>
 
   <link rel="stylesheet" href="style.css">
@@ -139,7 +143,59 @@
       <span>Новая публикация</span>
       <button type="button" id="close-modal-btn"><i class="bi bi-x"></i> Закрыть</button>
     </div>
+    <div class="create-tabs" id="create-tabs">
+      <button type="button" class="create-tab active" data-type="post"><i class="bi bi-file-earmark-text"></i><span>Пост</span></button>
+      <button type="button" class="create-tab" data-type="story"><i class="bi bi-circle-square"></i><span>История</span></button>
+      <button type="button" class="create-tab" data-type="project"><i class="bi bi-code-square"></i><span>Проект</span></button>
+    </div>
     <form class="create-body" id="create-post-form">
+      <!-- РЕДАКТОР ПРОЕКТА -->
+      <div class="project-editor" id="project-editor" hidden>
+        <div class="project-meta">
+          <input type="text" id="project-title" placeholder="Название проекта" maxlength="60" autocomplete="off">
+          <select id="project-language">
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="python">Python</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="java">Java</option>
+            <option value="csharp">C#</option>
+            <option value="cpp">C++</option>
+            <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="php">PHP</option>
+            <option value="ruby">Ruby</option>
+            <option value="swift">Swift</option>
+            <option value="kotlin">Kotlin</option>
+            <option value="sql">SQL</option>
+            <option value="bash">Bash</option>
+            <option value="json">JSON</option>
+          </select>
+        </div>
+        <div class="editor-shell">
+          <div class="editor-bar">
+            <span class="editor-lang" id="editor-lang">main.js</span>
+            <div class="editor-actions">
+              <button type="button" class="ghost-btn" id="drafts-toggle"><i class="bi bi-archive"></i><span>Черновики</span></button>
+              <button type="button" class="ghost-btn" id="save-draft-btn"><i class="bi bi-save"></i><span>В черновик</span></button>
+              <button type="button" class="run-btn" id="run-code-btn"><i class="bi bi-play-fill"></i> Запустить</button>
+            </div>
+          </div>
+          <div class="editor-pane">
+            <div class="editor-gutter" id="editor-gutter">1</div>
+            <textarea id="project-code" spellcheck="false" placeholder="// Твой код. Ctrl+Enter — запуск."></textarea>
+          </div>
+          <div class="terminal">
+            <div class="terminal-head">
+              <i class="bi bi-terminal"></i> Вывод
+              <button type="button" class="terminal-clear" id="clear-terminal" aria-label="Очистить"><i class="bi bi-trash3"></i></button>
+            </div>
+            <div class="terminal-body" id="project-output"><div class="terminal-line muted">Готово к запуску.</div></div>
+          </div>
+        </div>
+        <div class="draft-list" id="draft-list" hidden></div>
+      </div>
       <div class="upload-area" id="upload-area">
         <div class="upload-placeholder" id="upload-placeholder">
           <i class="bi bi-cloud-arrow-up"></i>
@@ -156,6 +212,28 @@
         <button type="submit" class="primary" id="publish-btn">Опубликовать</button>
       </div>
     </form>
+  </div>
+
+  <!-- ПРОСМОТР ПРОЕКТА -->
+  <div class="modal project-modal" id="project-modal">
+    <div class="project-viewer">
+      <div class="project-viewer-top">
+        <div class="project-viewer-title">
+          <strong id="pv-title">Проект</strong>
+          <span class="lang-badge" id="pv-lang">CODE</span>
+        </div>
+        <div class="project-viewer-actions">
+          <button type="button" class="ghost-btn" id="pv-copy"><i class="bi bi-clipboard"></i><span>Копировать</span></button>
+          <button type="button" class="run-btn" id="pv-run"><i class="bi bi-play-fill"></i> Запустить</button>
+          <button type="button" class="icon-btn" id="pv-close" aria-label="Закрыть"><i class="bi bi-x"></i></button>
+        </div>
+      </div>
+      <pre class="project-code-view"><code id="pv-code"></code></pre>
+      <div class="terminal">
+        <div class="terminal-head"><i class="bi bi-terminal"></i> Вывод</div>
+        <div class="terminal-body" id="pv-output"></div>
+      </div>
+    </div>
   </div>
 
   <!-- РЕПОСТ -->
