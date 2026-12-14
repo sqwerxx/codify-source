@@ -1,8 +1,9 @@
 {
   "name": "Codify",
   "short_name": "Codify",
-  "start_url": "/codify-source/",
-  "scope": "/codify-source/",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#000000",

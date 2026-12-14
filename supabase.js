@@ -9,3 +9,11 @@ const { createClient } = window.supabase;
 window.supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 console.log('✅ Supabase initialized:', window.supabaseClient);
+
+// Вход через Telegram.
+// botUsername — имя бота из BotFather (без @). Пока пусто — кнопки нет.
+// url — адрес Edge Function (нужно задеплоить supabase/functions/telegram-auth).
+window.TELEGRAM_AUTH = {
+  botUsername: 'codifyapp_bot',
+  url: SUPABASE_URL + '/functions/v1/telegram-auth'
+};

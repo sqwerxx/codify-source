@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Codify — социальная лента для разработчиков.">
   <title>Codify</title>
 
   <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -298,6 +300,12 @@
         <div class="auth-error" id="verify-error"></div>
         <button type="button" class="resend-btn" id="resend-btn">Отправить код повторно</button>
       </form>
+
+      <!-- Вход через Telegram: показывается, когда задан бот в supabase.js -->
+      <div id="telegram-auth-block" hidden>
+        <div class="auth-divider">или</div>
+        <div class="auth-telegram" id="telegram-login"></div>
+      </div>
     </div>
   </div>
 
