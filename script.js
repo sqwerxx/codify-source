@@ -687,9 +687,16 @@ document.addEventListener('DOMContentLoaded', async () => {
               <strong class="project-name">Загрузка...</strong>
               <span class="lang-badge">CODE</span>
             </div>
-            <span class="project-open-hint">Открыть <i class="bi bi-arrow-up-right"></i></span>
+            <div class="project-card-actions">
+              <button class="run-btn project-run-btn" type="button" aria-label="Запустить проект"><i class="bi bi-play-fill"></i><span>Запустить</span></button>
+              <span class="project-open-hint">Открыть <i class="bi bi-arrow-up-right"></i></span>
+            </div>
           </div>
           <pre class="project-card-code"><code>// загрузка...</code></pre>
+          <div class="project-terminal" hidden>
+            <div class="terminal-head"><i class="bi bi-terminal"></i> Вывод<button class="terminal-clear" type="button" aria-label="Очистить"><i class="bi bi-trash3"></i></button></div>
+            <div class="terminal-body project-card-output"></div>
+          </div>
         </div>`;
     }
 
@@ -869,6 +876,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const viewport = carousel.querySelector('.media-viewport');
     const slides = Array.from(track.children);
     const total = slides.length;
+    // один кадр тоже должен быть полностью виден
+    slides.forEach((slide, i) => slide.classList.toggle('is-active', i === 0));
     if (total < 2) return;
 
     const counter = carousel.querySelector('.media-counter span');
@@ -885,6 +894,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       prevBtn.disabled = index === 0;
       nextBtn.disabled = index === total - 1;
       slides.forEach((slide, i) => {
+        slide.classList.toggle('is-active', i === index);
         const video = slide.querySelector('video');
         if (video && i !== index) video.pause();
       });
@@ -923,6 +933,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (Math.abs(moveY) > Math.abs(moveX)) { locked = true; return; }
         dragging = true;
         track.classList.add('dragging');
+        carousel.classList.add('dragging');
       }
       if (!dragging) return;
       dx = moveX;
@@ -936,6 +947,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       dragging = false;
       locked = false;
       track.classList.remove('dragging');
+      carousel.classList.remove('dragging');
       const width = viewport.clientWidth || 1;
       if (dx < -width * 0.15) goTo(index + 1);
       else if (dx > width * 0.15) goTo(index - 1);
@@ -1141,6 +1153,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       track.style.transform = `translateX(-${currentIndex * 100}%)`;
       updateDots();
+      Array.from(track.children).forEach((card, i) => {
+        card.classList.toggle('is-active', i === currentIndex);
+      });
       if (!animate) {
         void track.offsetWidth;
         track.classList.remove('no-transition');
@@ -2083,7 +2098,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     php: 'PHP', ruby: 'Ruby', swift: 'Swift', kotlin: 'Kotlin', sql: 'SQL',
     bash: 'Bash', json: 'JSON'
   };
-  const RUNNABLE = ['javascript', 'html', 'python'];
+  const RUNNABLE = ['javascript', 'html', 'css', 'python', 'json'];
 
   function langLabel(lang) {
     return PROJECT_LANGS[lang] || String(lang || 'code').toUpperCase();
@@ -2124,6 +2139,28 @@ document.addEventListener('DOMContentLoaded', async () => {
         project.code.split('\n').slice(0, 14).join('\n'),
         project.language
       );
+      // Запуск прямо из ленты: окно вывода живёт в карточке
+      const runBtn = card.querySelector('.project-run-btn');
+      const term = card.querySelector('.project-terminal');
+      const out = card.querySelector('.project-card-output');
+      if (runBtn && term && out) {
+        const canRun = RUNNABLE.includes(project.language);
+        if (!canRun) {
+          runBtn.disabled = true;
+          runBtn.title = `Запуск для ${langLabel(project.language)} недоступен`;
+        }
+        runBtn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (!canRun) return;
+          term.hidden = false;
+          runProjectCode(project.language, project.code, out);
+        });
+        term.querySelector('.terminal-clear').addEventListener('click', (event) => {
+          event.stopPropagation();
+          out.innerHTML = '';
+        });
+      }
+
       card.addEventListener('click', () => openProjectModal(project));
       card.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -2184,10 +2221,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     return btoa(binary);
   }
 
-  function runWeb(kind, code, out) {
-    const html = kind === 'html'
-      ? `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<body>${code}`
-      : `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<script>try { new Function(new TextDecoder().decode(Uint8Array.from(atob('${toBase64(code)}'), function (c) { return c.charCodeAt(0); })))(); } catch (e) { console.error((e && e.message) || e); }<\/script>`;
+  const CSS_DEMO = '<div class="demo"><h1>Заголовок</h1><p>Пример текста, чтобы увидеть твой CSS.</p><button>Кнопка</button></div>';
+
+  function runWeb(kind, code, out, showPreview) {
+    let html;
+    if (kind === 'html') {
+      html = `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<body>${code}`;
+    } else if (kind === 'css') {
+      html = `<!doctype html><meta charset="utf-8"><style>body{margin:16px;font-family:system-ui,sans-serif}${code}</style><body>${CSS_DEMO}`;
+    } else {
+      html = `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<script>try { new Function(new TextDecoder().decode(Uint8Array.from(atob('${toBase64(code)}'), function (c) { return c.charCodeAt(0); })))(); } catch (e) { console.error((e && e.message) || e); }<\/script>`;
+    }
 
     const frame = document.createElement('iframe');
     frame.className = 'run-frame';
@@ -2199,12 +2243,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       preview.className = 'run-preview';
       out.prepend(preview);
     }
+    const oldFrame = preview.querySelector('iframe');
+    if (oldFrame && oldFrame.contentWindow) runFrames.delete(oldFrame.contentWindow);
     preview.innerHTML = '';
-    preview.hidden = kind !== 'html';
+    preview.hidden = !showPreview;
     preview.appendChild(frame);
 
     runFrames.set(frame.contentWindow, { out });
     frame.srcdoc = html;
+  }
+
+  function runJson(code, out) {
+    try {
+      const data = JSON.parse(code);
+      terminalLine(out, 'JSON корректен', 'log');
+      terminalLine(out, JSON.stringify(data, null, 2));
+    } catch (error) {
+      terminalLine(out, (error && error.message) || String(error), 'error');
+    }
   }
 
   let pyodidePromise = null;
@@ -2237,8 +2293,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     out.innerHTML = '';
     terminalLine(out, '$ run ' + (LANG_FILES[language] || 'main.txt'), 'muted');
     try {
-      if (language === 'javascript' || language === 'html') runWeb(language, code, out);
+      if (language === 'html') runWeb('html', code, out, true);
+      else if (language === 'javascript') runWeb('javascript', code, out, false);
+      else if (language === 'css') runWeb('css', code, out, true);
       else if (language === 'python') await runPython(code, out);
+      else if (language === 'json') runJson(code, out);
       else terminalLine(out, `Запуск для ${langLabel(language)} пока недоступен. Код виден и копируется.`, 'warn');
     } catch (error) {
       terminalLine(out, (error && error.message) || String(error), 'error');

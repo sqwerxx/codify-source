@@ -2429,3 +2429,213 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* ============================================ */
+/* SWIPE FX — перелистывание кадров и баннеров    */
+/* ============================================ */
+
+/* активный кадр выходит на первый план, соседние уходят в глубину */
+.media-slide .media-item {
+  animation: none;
+  transform: scale(0.9);
+  opacity: 0.35;
+  filter: blur(4px);
+  transition: transform 620ms var(--ease-out), opacity 380ms var(--ease-out),
+              filter 420ms var(--ease-out);
+}
+.media-slide.is-active .media-item {
+  transform: scale(1);
+  opacity: 1;
+  filter: blur(0);
+}
+.media-slide .media-blur {
+  opacity: 0.3;
+  transform: scale(1.08);
+  transition: opacity 520ms var(--ease-out), transform 620ms var(--ease-out);
+}
+.media-slide.is-active .media-blur {
+  opacity: 0.55;
+  transform: scale(1);
+}
+
+/* пока тянешь пальцем — кадр чуть проседает */
+.media-carousel.dragging .media-slide.is-active .media-item {
+  transform: scale(0.97);
+}
+.media-carousel.dragging .media-nav { opacity: 0; }
+
+/* баннеры: мягкий зум и подъём яркости */
+.banner-card img {
+  transform: scale(1.04);
+  filter: brightness(0.94);
+  transition: transform 900ms var(--ease-out), filter 500ms var(--ease-out);
+}
+.banner-card.is-active img {
+  transform: scale(1);
+  filter: none;
+}
+.banners-wrapper:hover .banner-card.is-active img { transform: scale(1.015); }
+.carousel-dot {
+  transition: width 320ms var(--ease-out), background 320ms var(--ease-out),
+              opacity 220ms var(--ease-out);
+}
+.carousel-dot:hover { background: var(--text); opacity: 0.6; }
+
+/* карточка проекта в ленте: свой вывод */
+.project-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.project-run-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  gap: 4px;
+  border-radius: var(--radius-sm);
+}
+.project-run-btn i { font-size: 13px; line-height: 1; }
+.project-run-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.project-terminal {
+  border-top: 1px solid var(--border);
+  animation: panelIn 220ms var(--ease-out) both;
+}
+.project-terminal .terminal-head { background: var(--surface); }
+.project-terminal .project-card-output { height: 150px; background: var(--surface); }
+.project-terminal .run-preview { margin: -10px -12px 10px; }
+.project-terminal .run-preview iframe { height: 180px; }
+.run-preview iframe { opacity: 1; }
+
+/* ============================================ */
+/* ADAPTIVE v3 — гибко под ПК и мобилки           */
+/* ============================================ */
+
+.app { min-height: 100vh; min-height: 100dvh; }
+.caption { overflow-wrap: anywhere; }
+
+/* широкие мониторы: лента чуть шире, больше воздуха */
+@media (min-width: 1440px) {
+  .app { grid-template-columns: 264px 1fr; }
+  .feed { max-width: 680px; padding: clamp(28px, 3vw, 48px) clamp(16px, 2.5vw, 32px) 80px; }
+  .media-carousel { max-height: 660px; }
+}
+
+@media (min-width: 1920px) {
+  .app { grid-template-columns: 288px 1fr; }
+  .feed { max-width: 720px; }
+  .media-carousel { max-height: 700px; }
+}
+
+/* планшеты */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .app { grid-template-columns: 200px 1fr; }
+  .app.sidebar-collapsed { grid-template-columns: 64px 1fr; }
+  .feed { padding: 28px 18px 64px; gap: 16px; }
+  .media-carousel { max-height: 560px; }
+  .create-body { gap: 18px; }
+}
+
+/* телефоны: высота кадра по экрану, а не жёсткое 4/5 */
+@media (max-width: 768px) {
+  .app { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .feed {
+    max-width: 100%;
+    padding: 16px 12px 32px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+  .media-carousel { aspect-ratio: auto; height: clamp(280px, 62vh, 520px); max-height: none; }
+  .media-slide { height: 100%; }
+  .media-item { max-height: 100%; }
+  .media-nav { width: 30px; height: 30px; }
+  .create-tabs { max-width: 100%; }
+  .editor-shell { border-radius: var(--radius-sm); }
+  .project-terminal .project-card-output { height: 128px; }
+  .project-terminal .run-preview iframe { height: 150px; }
+  .project-card-head { flex-wrap: wrap; }
+  .project-card-actions { margin-left: auto; }
+  .draft-item { font-size: 12px; }
+}
+
+@media (max-width: 480px) {
+  .media-carousel { height: clamp(250px, 56vh, 440px); }
+  .media-nav { width: 28px; height: 28px; font-size: 12px; }
+  .media-counter { top: 8px; right: 8px; font-size: 10px; }
+  .media-indicators { bottom: 9px; }
+  .create-body { padding: 12px; gap: 12px; }
+  .create-tabs { padding: 8px 12px 0; overflow-x: auto; scrollbar-width: none; }
+  .create-tabs::-webkit-scrollbar { display: none; }
+  .create-tab { flex: 0 0 auto; font-size: 12px; height: 32px; padding: 0 11px; }
+  .create-top { height: 48px; padding: 0 12px; }
+  .create-top span { font-size: 14px; }
+
+  /* редактор и просмотр проекта — на весь экран */
+  .modal { padding: 0; align-items: stretch; }
+  .project-modal { padding: 0; }
+  .project-viewer {
+    max-width: 100%;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+  .project-code-view { max-height: none; flex: 1; padding: 10px 12px; font-size: 11.5px; }
+  .project-viewer-top { padding: 8px 10px; }
+  .project-viewer-actions .run-btn { padding: 0 10px; }
+  .terminal-body { height: 128px; }
+  .editor-pane { height: 200px; }
+  .editor-gutter { flex-basis: 34px; padding-right: 6px; }
+
+  .story-viewer {
+    max-width: 100%;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  .profile-header { padding: 16px; border-radius: var(--radius-sm); }
+  .post { border-radius: var(--radius-sm); }
+  .project-card { border-radius: var(--radius-sm); }
+  .project-card-code { font-size: 11px; max-height: 190px; }
+  .share-grid { gap: 6px; }
+  .share-container, .edit-container, .edit-profile-container { padding: 16px; }
+}
+
+@media (max-width: 380px) {
+  .feed { padding: 12px 8px 24px; }
+  .create-tab span { display: none; }
+  .create-tab { flex: 1; justify-content: center; padding: 0; }
+  .create-tab i { font-size: 15px; }
+  .project-open-hint { display: none; }
+  .project-run-btn span { display: none; }
+  .project-run-btn { padding: 0 8px; }
+  .project-name { font-size: 12px; }
+  .media-carousel { height: clamp(230px, 52vh, 380px); }
+  .actions button { font-size: 18px; }
+  .actions-left { gap: 12px; }
+  .post header { padding: 10px 10px; }
+  .post .content { padding: 10px 10px 12px; }
+  .profile-header h2 { font-size: 18px; }
+  .editor-bar { flex-wrap: wrap; gap: 6px; }
+  .editor-actions { width: 100%; justify-content: flex-end; }
+}
+
+/* телефон в горизонтали */
+@media (max-height: 520px) and (orientation: landscape) {
+  .media-carousel { height: 82vh; }
+  .project-viewer { max-height: 98vh; }
+  .story-viewer { height: 100%; width: auto; aspect-ratio: 9 / 16; }
+}
+
+/* тач-устройства: стрелки и подсказки всегда видны */
+@media (hover: none) {
+  .media-nav { opacity: 1; }
+  .carousel-btn { opacity: 1; }
+  .sidebar a:hover, .post:hover { background: inherit; }
+  .post:hover { box-shadow: none; }
+}
