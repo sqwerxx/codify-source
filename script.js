@@ -376,14 +376,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   const telegramButton = document.getElementById('telegram-redirect-btn');
 
   async function getTelegramBotId() {
+    // ручной id из supabase.js идёт первым: работает и без Edge Function
     if (telegramConfig.botId) return String(telegramConfig.botId);
     const cached = sessionStorage.getItem('codify_tg_bot_id');
     if (cached) return cached;
     if (!telegramConfig.infoUrl) return '';
-    const res = await fetch(telegramConfig.infoUrl);
-    if (!res.ok) throw new Error('бот не отвечает');
+    // сначала простой GET без заголовков: так нет preflight и функция ответит при любом статусе
+    let res = await fetch(telegramConfig.infoUrl).catch(() => null);
+    if (!res || res.status === 401 || res.status === 403) {
+      // функция с проверкой JWT: повторяем с публичным ключом
+      const publicKey = window.SUPABASE_PUBLIC_KEY || '';
+      if (publicKey) {
+        res = await fetch(telegramConfig.infoUrl, {
+          headers: { apikey: publicKey, Authorization: 'Bearer ' + publicKey }
+        }).catch(() => null);
+      }
+    }
+    if (!res) throw new Error('нет связи с Supabase');
     const data = await res.json().catch(() => ({}));
-    if (!data.bot_id) throw new Error(data.error || 'нет bot_id');
+    if (res.status === 404) throw new Error('функция telegram-info не задеплоена в Supabase. Задеплой её — и вход заработает');
+    if (!res.ok) throw new Error(data.error || ('telegram-info ответила ' + res.status));
+    if (!data.bot_id) throw new Error(data.error || 'telegram-info не отдала bot_id');
     sessionStorage.setItem('codify_tg_bot_id', String(data.bot_id));
     return String(data.bot_id);
   }
@@ -403,9 +416,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         url.searchParams.set('embed', '0');
         window.location.href = url.toString();
       })
-      .catch(() => {
+      .catch((error) => {
         if (telegramButton) telegramButton.disabled = false;
-        if (errorEl) errorEl.textContent = 'Вход через Telegram сейчас недоступен. Попробуй email и пароль.';
+        if (errorEl) errorEl.textContent = 'Вход через Telegram не сработал: ' + (error.message || 'нет связи с сервером') + ' Можно войти по email и паролю.';
       });
   }
 

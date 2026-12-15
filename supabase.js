@@ -15,9 +15,11 @@ console.log('✅ Supabase initialized:', window.supabaseClient);
 // url — адрес Edge Function (нужно задеплоить supabase/functions/telegram-auth).
 // infoUrl — id бота, чтобы страница входа Telegram открывалась в том же окне.
 // Нужно задеплоить supabase/functions/telegram-info.
+// botId — необязательный запасной вариант: числовой id бота.
+// Если вписать его сюда, функция telegram-info не нужна вовсе.
 window.TELEGRAM_AUTH = {
   botUsername: 'codifyapp_bot',
-  botId: '',
+  botId: '8256846480',
   url: SUPABASE_URL + '/functions/v1/telegram-auth',
   infoUrl: SUPABASE_URL + '/functions/v1/telegram-info'
 };
@@ -36,6 +38,11 @@ window.AI_CONFIG = {
 
 // Публичный ключ нужен, чтобы позвать Edge Function.
 window.SUPABASE_PUBLIC_KEY = SUPABASE_ANON_KEY;
+
+// Номер бота нужен странице входа Telegram. Telegram открывает oauth с bot_id.
+// Если функция telegram-info не задеплоена, впиши число из BotFather сюда:
+// window.TELEGRAM_AUTH.botId = '1234567890';
+// Либо разово в консоли браузера: sessionStorage.setItem('codify_tg_bot_id', '1234567890')
 
 // Прокси ИИ: ключ лежит в секретах Supabase, в браузере его нет.
 // Нужно задеплоить supabase/functions/ai-idea и задать AI_API_KEY.
