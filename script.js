@@ -796,6 +796,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <i class="bi bi-arrow-up-right chevron"></i>
               </a>
               ${isHtmlFile ? `<button type="button" class="file-run-btn" data-file-url="${escapeHTML(f.file_url)}" aria-label="Запустить HTML-файл"><i class="bi bi-play-fill"></i><span>Запустить</span></button>` : ''}
+              ${isHtmlFile ? `<button type="button" class="console-btn file-console-btn" data-file-url="${escapeHTML(f.file_url)}" aria-pressed="false" aria-label="Показать или скрыть консоль"><i class="bi bi-terminal"></i></button>` : ''}
             </div>
           </div>`;
         }).join('')}
@@ -813,6 +814,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <span class="lang-badge">CODE</span>
             </div>
             <div class="project-card-actions">
+              <button class="console-btn project-console-btn" type="button" aria-pressed="false" aria-label="Показать или скрыть консоль"><i class="bi bi-terminal"></i><span>Консоль</span></button>
               <button class="run-btn project-run-btn" type="button" aria-label="Запустить проект"><i class="bi bi-play-fill"></i><span>Запустить</span></button>
               <span class="project-open-hint">Открыть <i class="bi bi-arrow-up-right"></i></span>
             </div>
@@ -1140,6 +1142,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     update();
   }
 
+  // Просмотренные истории запоминаем в браузере: после перезагрузки они остаются серыми.
+  const SEEN_STORIES_KEY = 'codify_seen_stories';
+  function getSeenStories() {
+    try {
+      const list = JSON.parse(localStorage.getItem(SEEN_STORIES_KEY) || '[]');
+      return new Set(Array.isArray(list) ? list.map(String) : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+  function markStorySeen(id) {
+    if (id == null || id === '') return;
+    const seen = getSeenStories();
+    seen.add(String(id));
+    try {
+      localStorage.setItem(SEEN_STORIES_KEY, JSON.stringify(Array.from(seen).slice(-300)));
+    } catch (e) {}
+  }
+
   async function loadStories() {
     showLoader(storiesBar);
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -1149,11 +1170,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       .order('created_at', { ascending: false }).limit(10);
     hideLoader(storiesBar);
     storiesBar.innerHTML = '';
+    const seenStories = getSeenStories();
     (stories || []).forEach(story => {
       const img = document.createElement('img');
       img.src = story.image_url;
       img.dataset.user = story.username;
       img.dataset.story = story.image_url;
+      img.dataset.id = story.id == null ? '' : String(story.id);
+      if (img.dataset.id && seenStories.has(img.dataset.id)) img.classList.add('seen');
       storiesBar.appendChild(img);
     });
 
@@ -1183,6 +1207,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     storyImg.src = e.target.dataset.story;
     storyUser.textContent = e.target.dataset.user;
     e.target.classList.add('seen');
+    markStorySeen(e.target.dataset.id);
     storyModal.classList.add('open');
     storyBar.style.transition = 'none';
     storyBar.style.width = '0%';
@@ -2368,8 +2393,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       );
       // Запуск прямо из ленты: окно вывода живёт в карточке
       const runBtn = card.querySelector('.project-run-btn');
+      const consoleBtn = card.querySelector('.project-console-btn');
       const term = card.querySelector('.project-terminal');
       const out = card.querySelector('.project-card-output');
+      bindConsoleToggle(term, consoleBtn);
       if (runBtn && term && out) {
         const canRun = RUNNABLE.includes(project.language);
         if (!canRun) {
@@ -2379,7 +2406,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         runBtn.addEventListener('click', (event) => {
           event.stopPropagation();
           if (!canRun) return;
-          term.hidden = false;
+          setConsoleOpen(term, consoleBtn, true);
           runProjectCode(project.language, project.code, out);
         });
         term.querySelector('.terminal-clear').addEventListener('click', (event) => {
@@ -2406,12 +2433,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // ============================================
+  // КОНСОЛЬ: ОТДЕЛЬНАЯ КНОПКА ПОКАЗАТЬ/СКРЫТЬ
+  // ============================================
+  function consoleHeadMarkup() {
+    return '<div class="terminal-head" role="button" tabindex="0"><i class="bi bi-terminal"></i> Вывод<i class="bi bi-chevron-down terminal-chevron"></i><button type="button" class="terminal-clear" aria-label="Очистить"><i class="bi bi-trash3"></i></button></div><div class="terminal-body"></div>';
+  }
+
+  function buildConsole(extraClass) {
+    const term = document.createElement('div');
+    term.className = 'terminal' + (extraClass ? ' ' + extraClass : '');
+    term.innerHTML = consoleHeadMarkup();
+    term.hidden = true;
+    return term;
+  }
+
+  function setConsoleOpen(term, btn, open) {
+    if (!term) return;
+    term.hidden = !open;
+    if (open) term.classList.remove('collapsed');
+    if (btn) {
+      btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+      const label = btn.querySelector('span');
+      if (label) label.textContent = open ? 'Скрыть' : 'Консоль';
+    }
+    const card = term.closest('.project-card');
+    if (card) card.classList.toggle('has-output', open);
+  }
+
+  function bindConsoleToggle(term, btn) {
+    if (!term || !btn || btn.dataset.consoleBound) return;
+    btn.dataset.consoleBound = '1';
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setConsoleOpen(term, btn, term.hidden);
+    });
+  }
+
   function terminalLine(out, text, kind = 'log') {
     const line = document.createElement('div');
     line.className = 'terminal-line' + (kind !== 'log' ? ' ' + kind : '');
     line.textContent = text;
+    const nearBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
     out.appendChild(line);
-    out.scrollTop = out.scrollHeight;
+    if (nearBottom) out.scrollTop = out.scrollHeight;
   }
 
   // Мост console из песочницы в окно вывода
@@ -2546,6 +2611,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('pv-title').textContent = project.title;
     document.getElementById('pv-lang').textContent = langLabel(project.language);
     highlightInto(document.getElementById('pv-code'), project.code, project.language);
+    setConsoleOpen(pvTerminal, pvConsoleBtn, true);
     const out = document.getElementById('pv-output');
     out.innerHTML = '';
     terminalLine(out, RUNNABLE.includes(project.language)
@@ -2568,6 +2634,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
   document.getElementById('pv-close').addEventListener('click', () => projectModal.classList.remove('open'));
+
+  // консоль в окне просмотра проекта: своя кнопка, можно скрыть
+  const pvTerminal = document.getElementById('pv-terminal');
+  const pvConsoleBtn = document.getElementById('pv-console');
+  bindConsoleToggle(pvTerminal, pvConsoleBtn);
 
   // ============================================
   // ВЫВОД: РАЗВЕРНУТЬ И НА ВЕСЬ ЭКРАН
@@ -2630,19 +2701,33 @@ document.addEventListener('DOMContentLoaded', async () => {
   // HTML-ФАЙЛЫ ИЗ ПОСТА: ЗАПУСК В ОКНЕ ВЫВОДА
   // ============================================
   function initFileRuns(article) {
+    article.querySelectorAll('.file-console-btn').forEach((btn) => {
+      btn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const wrap = btn.closest('.post-file-wrap');
+        if (!wrap) return;
+        let term = wrap.querySelector('.terminal');
+        if (!term) {
+          term = buildConsole('post-file-terminal');
+          wrap.appendChild(term);
+          enhanceTerminal(term);
+          terminalLine(term.querySelector('.terminal-body'), 'Консоль пуста. Нажми «Запустить», чтобы увидеть вывод страницы.', 'muted');
+        }
+        setConsoleOpen(term, btn, term.hidden);
+      });
+    });
+
     article.querySelectorAll('.file-run-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const wrap = btn.closest('.post-file-wrap');
         if (!wrap) return;
         let term = wrap.querySelector('.terminal');
         if (!term) {
-          term = document.createElement('div');
-          term.className = 'terminal post-file-terminal';
-          term.innerHTML = '<div class="terminal-head" role="button" tabindex="0"><i class="bi bi-terminal"></i> Вывод<i class="bi bi-chevron-down terminal-chevron"></i><button type="button" class="terminal-clear" aria-label="Очистить"><i class="bi bi-trash3"></i></button></div><div class="terminal-body"></div>';
+          term = buildConsole('post-file-terminal');
           wrap.appendChild(term);
           enhanceTerminal(term);
         }
-        term.classList.remove('collapsed');
+        setConsoleOpen(term, wrap.querySelector('.file-console-btn'), true);
         const out = term.querySelector('.terminal-body');
         out.innerHTML = '';
         terminalLine(out, '$ run ' + (btn.dataset.fileUrl.split('/').pop() || 'index.html'), 'muted');
@@ -2667,6 +2752,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!frame || !frame.srcdoc) return;
       preview.dataset.pausedSrcdoc = frame.srcdoc;
       if (frame.contentWindow) runFrames.delete(frame.contentWindow);
+      // держим прежнюю высоту, иначе пост схлопывается и лента дёргается
+      if (!preview.style.height) preview.style.height = preview.offsetHeight + 'px';
       frame.remove();
     });
   }
@@ -2674,6 +2761,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function resumePreviews(root) {
     root.querySelectorAll('.run-preview').forEach((preview) => {
       if (preview.querySelector('iframe') || !preview.dataset.pausedSrcdoc) return;
+      preview.style.height = '';
       const frame = document.createElement('iframe');
       frame.className = 'run-frame';
       frame.setAttribute('sandbox', 'allow-scripts allow-modals');
@@ -2727,7 +2815,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (entry.isIntersecting) resumePreviews(entry.target);
       else pausePreviews(entry.target);
     });
-  }, { rootMargin: '100px 0px' }) : null;
+  }, { rootMargin: '400px 0px' }) : null;
 
   function watchPost(article) {
     if (postWatcher) postWatcher.observe(article);

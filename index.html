@@ -251,13 +251,14 @@
           <span class="lang-badge" id="pv-lang">CODE</span>
         </div>
         <div class="project-viewer-actions">
+          <button type="button" class="console-btn" id="pv-console" aria-pressed="true" aria-label="Показать или скрыть консоль"><i class="bi bi-terminal"></i><span>Скрыть</span></button>
           <button type="button" class="ghost-btn" id="pv-copy"><i class="bi bi-clipboard"></i><span>Копировать</span></button>
           <button type="button" class="run-btn" id="pv-run"><i class="bi bi-play-fill"></i> Запустить</button>
           <button type="button" class="icon-btn" id="pv-close" aria-label="Закрыть"><i class="bi bi-x"></i></button>
         </div>
       </div>
       <pre class="project-code-view"><code id="pv-code"></code></pre>
-      <div class="terminal">
+      <div class="terminal" id="pv-terminal">
         <div class="terminal-head" role="button" tabindex="0" aria-label="Свернуть или развернуть вывод">
           <i class="bi bi-terminal"></i> Вывод
           <i class="bi bi-chevron-down terminal-chevron"></i>

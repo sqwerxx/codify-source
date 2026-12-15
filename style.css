@@ -32,6 +32,8 @@
 
 html, body {
   overflow-x: hidden;
+  /* clip не создаёт контейнер прокрутки, поэтому sticky-меню не уезжает */
+  overflow-x: clip;
   max-width: 100vw;
   scroll-behavior: smooth;
 }
@@ -229,7 +231,9 @@ body {
   min-height: 100vh;
   transition: grid-template-columns 0.32s var(--ease-out);
   max-width: 100vw;
+  /* clip не делает .app контейнером прокрутки, поэтому sticky-меню работает */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 .app.sidebar-collapsed {
   grid-template-columns: 68px 1fr;
@@ -263,14 +267,19 @@ body {
 .sidebar {
   position: sticky;
   top: 0;
+  align-self: start;
   height: 100vh;
+  height: 100dvh;
+  z-index: 50;
   background: var(--bg);
   border-right: 1px solid var(--border);
   padding: 64px 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transition: padding 0.32s var(--ease-out);
 }
 
@@ -2698,7 +2707,11 @@ body {
 .project-run-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .project-terminal {
   border-top: 1px solid var(--border);
-  animation: panelIn 220ms var(--ease-out) both;
+}
+/* открытая консоль не должна «прыгать» под курсором */
+.project-card.has-output,
+.project-card.has-output:hover {
+  transform: none;
 }
 .project-terminal .terminal-head { background: var(--surface); }
 .project-terminal .project-card-output { height: 150px; background: var(--surface); }
@@ -2754,6 +2767,8 @@ body {
   .project-terminal .run-preview iframe { height: 150px; }
   .project-card-head { flex-wrap: wrap; }
   .project-card-actions { margin-left: auto; }
+  .console-btn span { display: none; }
+  .console-btn { padding: 0 8px; }
   .draft-item { font-size: 12px; }
 }
 
@@ -2917,6 +2932,37 @@ body {
 .file-run-btn:hover { opacity: 0.85; }
 .file-run-btn:active { transform: scale(0.96); }
 .post-file-terminal { border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); }
+
+/* отдельная кнопка консоли */
+.console-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+.console-btn i { font-size: 13px; line-height: 1; }
+.console-btn:hover { background: var(--surface-hover); border-color: var(--border-hover); }
+.console-btn:active { transform: scale(0.96); }
+.console-btn[aria-pressed="true"] { border-color: var(--text); }
+.file-console-btn {
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.file-console-btn[aria-pressed="true"] { border-color: var(--text); }
 .post-file-terminal .terminal-body { height: 180px; }
 .post-file-terminal .run-preview { margin: -10px -12px 10px; }
 .post-file-terminal .run-preview iframe { height: 180px; }
