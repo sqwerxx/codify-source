@@ -19,10 +19,20 @@ window.TELEGRAM_AUTH = {
 };
 
 // ИИ для кнопки «Придумать что-то новое…».
-// Любой OpenAI-совместимый сервис: Groq, SambaNova, Mistral, локальный Ollama.
+// Сюда вставляется ключ: одна строка apiKey. Всё остальное определится само.
 // Пока apiKey пустой — работает встроенный генератор идей (демо без сети).
+// endpoint и model можно оставить пустыми: script.js выберет их по виду ключа
+// (gsk_ — Groq, sk-or- — OpenRouter, xai- — xAI, AIza — Gemini).
+// Свой сервис? Впиши endpoint и model вручную.
 window.AI_CONFIG = {
-  endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+  endpoint: '',
   apiKey: '',
-  model: 'llama-3.3-70b-versatile'
+  model: ''
 };
+
+// Публичный ключ нужен, чтобы позвать Edge Function.
+window.SUPABASE_PUBLIC_KEY = SUPABASE_ANON_KEY;
+
+// Прокси ИИ: ключ лежит в секретах Supabase, в браузере его нет.
+// Нужно задеплоить supabase/functions/ai-idea и задать AI_API_KEY.
+window.AI_PROXY_URL = SUPABASE_URL + '/functions/v1/ai-idea';

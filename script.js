@@ -2644,9 +2644,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  async function requestAiIdea(language) {
-    const config = window.AI_CONFIG || {};
-    if (!config.apiKey || !config.endpoint) return null;
+  // Определяем сервис по виду ключа, чтобы хватило одной строки apiKey.
+  const AI_PROVIDERS = [
+    { test: /^gsk_/, endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+    { test: /^sk-or-/, endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct' },
+    { test: /^xai-/, endpoint: 'https://api.x.ai/v1/chat/completions', model: 'grok-3-mini' },
+    { test: /^AIza/, endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.0-flash' }
+  ];
+
+  function resolveAiConfig() {
+    const raw = window.AI_CONFIG || {};
+    const apiKey = String(raw.apiKey || '').trim();
+    if (!apiKey) return null;
+    const known = AI_PROVIDERS.find((provider) => provider.test.test(apiKey));
+    const endpoint = String(raw.endpoint || (known && known.endpoint) || '').trim();
+    if (!endpoint) return null;
+    return {
+      endpoint: endpoint,
+      apiKey: apiKey,
+      model: String(raw.model || (known && known.model) || '').trim()
+    };
+  }
+
+  // Запасной путь: ключ вписан прямо в supabase.js (window.AI_CONFIG).
+  // Основной путь — прокси Supabase (window.AI_PROXY_URL), там ключ скрыт.
+  async function requestAiDirect(language, config) {
     const res = await fetch(config.endpoint, {
       method: 'POST',
       headers: {
@@ -2666,6 +2688,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     const data = await res.json();
     const text = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
     return parseAiJson(text);
+  }
+
+  async function requestAiIdea(language) {
+    const config = resolveAiConfig();
+    if (config) return requestAiDirect(language, config);
+
+    const proxy = String(window.AI_PROXY_URL || '').trim();
+    if (!proxy) return null;
+
+    const publicKey = String(window.SUPABASE_PUBLIC_KEY || '');
+    const res = await fetch(proxy, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: publicKey,
+        Authorization: 'Bearer ' + publicKey
+      },
+      body: JSON.stringify({ language: language })
+    });
+    if (!res.ok) throw new Error('ИИ ответил ' + res.status);
+    const idea = await res.json();
+    if (!idea || typeof idea.code !== 'string' || !idea.code.trim()) return null;
+    return { title: String(idea.title || 'Идея ИИ').slice(0, 60), code: idea.code };
   }
 
   const IDEA_BANK = {
