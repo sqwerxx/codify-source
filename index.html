@@ -67,6 +67,19 @@
         <i class="bi bi-person"></i>
         <span>Профиль</span>
       </a>
+
+      <!-- Скачать приложение -->
+      <div class="download-box">
+        <div class="download-title">Скачать Codify</div>
+        <a class="download-btn" href="CodifyDesktop.exe" download>
+          <i class="bi bi-windows"></i>
+          <span>Для ПК</span>
+        </a>
+        <a class="download-btn" href="CodifyPocket.apk" download>
+          <i class="bi bi-android2"></i>
+          <span>Для Android</span>
+        </a>
+      </div>
     </nav>
 
     <main class="feed" id="feed">
@@ -114,6 +127,19 @@
               <button class="edit-profile-btn" id="edit-profile-btn">Редактировать профиль</button>
               <button class="logout-btn" id="logout-btn">Выйти</button>
             </div>
+          </div>
+        </div>
+        <div class="download-box download-box-profile">
+          <div class="download-title">Скачать Codify</div>
+          <div class="download-row">
+            <a class="download-btn" href="CodifyDesktop.exe" download>
+              <i class="bi bi-windows"></i>
+              <span>Для ПК</span>
+            </a>
+            <a class="download-btn" href="CodifyPocket.apk" download>
+              <i class="bi bi-android2"></i>
+              <span>Для Android</span>
+            </a>
           </div>
         </div>
         <div class="profile-grid" id="profile-grid"></div>
@@ -177,6 +203,7 @@
           <div class="editor-bar">
             <span class="editor-lang" id="editor-lang">main.js</span>
             <div class="editor-actions">
+              <button type="button" class="ai-btn" id="ai-generate-btn"><i class="bi bi-stars"></i><span>Придумать что-то новое…</span></button>
               <button type="button" class="ghost-btn" id="drafts-toggle"><i class="bi bi-archive"></i><span>Черновики</span></button>
               <button type="button" class="ghost-btn" id="save-draft-btn"><i class="bi bi-save"></i><span>В черновик</span></button>
               <button type="button" class="run-btn" id="run-code-btn"><i class="bi bi-play-fill"></i> Запустить</button>
@@ -187,8 +214,9 @@
             <textarea id="project-code" spellcheck="false" placeholder="// Твой код. Ctrl+Enter — запуск."></textarea>
           </div>
           <div class="terminal">
-            <div class="terminal-head">
+            <div class="terminal-head" role="button" tabindex="0" aria-label="Свернуть или развернуть вывод">
               <i class="bi bi-terminal"></i> Вывод
+              <i class="bi bi-chevron-down terminal-chevron"></i>
               <button type="button" class="terminal-clear" id="clear-terminal" aria-label="Очистить"><i class="bi bi-trash3"></i></button>
             </div>
             <div class="terminal-body" id="project-output"><div class="terminal-line muted">Готово к запуску.</div></div>
@@ -230,7 +258,11 @@
       </div>
       <pre class="project-code-view"><code id="pv-code"></code></pre>
       <div class="terminal">
-        <div class="terminal-head"><i class="bi bi-terminal"></i> Вывод</div>
+        <div class="terminal-head" role="button" tabindex="0" aria-label="Свернуть или развернуть вывод">
+          <i class="bi bi-terminal"></i> Вывод
+          <i class="bi bi-chevron-down terminal-chevron"></i>
+          <button type="button" class="terminal-clear" id="pv-clear" aria-label="Очистить"><i class="bi bi-trash3"></i></button>
+        </div>
         <div class="terminal-body" id="pv-output"></div>
       </div>
     </div>

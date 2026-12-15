@@ -17,3 +17,12 @@ window.TELEGRAM_AUTH = {
   botUsername: 'codifyapp_bot',
   url: SUPABASE_URL + '/functions/v1/telegram-auth'
 };
+
+// ИИ для кнопки «Придумать что-то новое…».
+// Любой OpenAI-совместимый сервис: Groq, SambaNova, Mistral, локальный Ollama.
+// Пока apiKey пустой — работает встроенный генератор идей (демо без сети).
+window.AI_CONFIG = {
+  endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+  apiKey: '',
+  model: 'llama-3.3-70b-versatile'
+};

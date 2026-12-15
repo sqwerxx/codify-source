@@ -664,15 +664,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       filesHTML = `<div class="post-files">
         ${otherFiles.map(f => {
           const ext = (f.file_name.split('.').pop() || '').toUpperCase();
+          const isHtmlFile = /\.html?$/i.test(f.file_name || '') || (f.mime_type || '').includes('html');
           return `
-          <a href="${escapeHTML(f.file_url)}" target="_blank" rel="noopener" class="post-file-card">
-            <div class="file-icon">${getFileIcon(f.mime_type, f.file_name)}</div>
-            <div class="file-info">
-              <div class="file-name">${escapeHTML(f.file_name)}</div>
-              <div class="file-size">${ext ? escapeHTML(ext) + ' · ' : ''}${formatFileSize(f.file_size)}</div>
+          <div class="post-file-wrap">
+            <div class="post-file-row">
+              <a href="${escapeHTML(f.file_url)}" target="_blank" rel="noopener" class="post-file-card">
+                <div class="file-icon">${getFileIcon(f.mime_type, f.file_name)}</div>
+                <div class="file-info">
+                  <div class="file-name">${escapeHTML(f.file_name)}</div>
+                  <div class="file-size">${ext ? escapeHTML(ext) + ' · ' : ''}${formatFileSize(f.file_size)}</div>
+                </div>
+                <i class="bi bi-arrow-up-right chevron"></i>
+              </a>
+              ${isHtmlFile ? `<button type="button" class="file-run-btn" data-file-url="${escapeHTML(f.file_url)}" aria-label="Запустить HTML-файл"><i class="bi bi-play-fill"></i><span>Запустить</span></button>` : ''}
             </div>
-            <i class="bi bi-arrow-up-right chevron"></i>
-          </a>`;
+          </div>`;
         }).join('')}
       </div>`;
     }
@@ -693,8 +699,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           </div>
           <pre class="project-card-code"><code>// загрузка...</code></pre>
-          <div class="project-terminal" hidden>
-            <div class="terminal-head"><i class="bi bi-terminal"></i> Вывод<button class="terminal-clear" type="button" aria-label="Очистить"><i class="bi bi-trash3"></i></button></div>
+          <div class="terminal project-terminal" hidden>
+            <div class="terminal-head" role="button" tabindex="0"><i class="bi bi-terminal"></i> Вывод<i class="bi bi-chevron-down terminal-chevron"></i><button class="terminal-clear" type="button" aria-label="Очистить"><i class="bi bi-trash3"></i></button></div>
             <div class="terminal-body project-card-output"></div>
           </div>
         </div>`;
@@ -731,30 +737,83 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
 
     const commentsList = article.querySelector('.comments-list');
-    if (post.comments) {
-      post.comments.forEach(comment => {
-        const cName = comment.profiles?.username || comment.user_id.substring(0, 8);
-        const isOwner = comment.user_id === currentUser?.id;
-        const cEl = document.createElement('div');
-        cEl.className = 'comment-item';
-        cEl.dataset.commentId = comment.id;
-        cEl.innerHTML = `
-          <span><strong>${escapeHTML(cName)}</strong> ${escapeHTML(comment.text)}</span>
-          ${isOwner ? `<div class="comment-actions">
-            <button class="edit-comment">Изм.</button>
-            <button class="del-comment">✕</button>
-          </div>` : ''}
-        `;
-        commentsList.appendChild(cEl);
-      });
-    }
+    // сверху — два самых залайканных, при равенстве — новые
+    const sortedComments = (post.comments || []).slice().sort((a, b) => {
+      const likesA = (a.likes && a.likes.length) || a.likes_count || 0;
+      const likesB = (b.likes && b.likes.length) || b.likes_count || 0;
+      if (likesB !== likesA) return likesB - likesA;
+      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    });
+    sortedComments.forEach(comment => {
+      const cName = comment.profiles?.username || comment.user_id.substring(0, 8);
+      const isOwner = comment.user_id === currentUser?.id;
+      const cEl = document.createElement('div');
+      cEl.className = 'comment-item';
+      cEl.dataset.commentId = comment.id;
+      cEl.innerHTML = `
+        <span><strong>${escapeHTML(cName)}</strong> ${escapeHTML(comment.text)}</span>
+        ${isOwner ? `<div class="comment-actions">
+          <button class="edit-comment">Изм.</button>
+          <button class="del-comment">✕</button>
+        </div>` : ''}
+      `;
+      commentsList.appendChild(cEl);
+    });
+    updateCommentsToggle(article);
 
     postsContainer.appendChild(article);
     article.querySelectorAll('.audio-player').forEach(initAudioPlayer);
     const carousel = article.querySelector('.media-carousel');
     if (carousel) initMediaCarousel(carousel);
     const projectCard = article.querySelector('.project-card');
-    if (projectCard) initProjectCard(projectCard);
+    if (projectCard) observeProjectCard(projectCard);
+    article.querySelectorAll('.terminal').forEach(enhanceTerminal);
+    initFileRuns(article);
+    watchPost(article);
+  }
+
+  // ============================================
+  // КОММЕНТАРИИ: СВЁРНУТО — ДВА, РАЗВЁРНУТО — ВСЕ
+  // ============================================
+  function commentToggleLabel(total, open) {
+    return open
+      ? '<i class="bi bi-chevron-up"></i> Скрыть комментарии'
+      : '<i class="bi bi-chevron-down"></i> Показать все комментарии (' + total + ')';
+  }
+
+  function updateCommentsToggle(postEl) {
+    const list = postEl.querySelector('.comments-list');
+    if (!list) return;
+    const total = list.querySelectorAll('.comment-item').length;
+    let toggle = postEl.querySelector('.comments-toggle');
+    const isOpen = list.classList.contains('is-open');
+    if (total <= 2) {
+      if (toggle) toggle.remove();
+      list.classList.remove('is-collapsed');
+      return;
+    }
+    list.classList.toggle('is-collapsed', !isOpen);
+    if (!toggle) {
+      toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'comments-toggle';
+      toggle.addEventListener('click', () => {
+        const open = !list.classList.contains('is-open');
+        list.classList.toggle('is-open', open);
+        list.classList.toggle('is-collapsed', !open);
+        toggle.innerHTML = commentToggleLabel(total, open);
+      });
+      list.after(toggle);
+    }
+    toggle.innerHTML = commentToggleLabel(total, isOpen);
+  }
+
+  function expandComments(postEl) {
+    const list = postEl.querySelector('.comments-list');
+    if (!list) return;
+    list.classList.add('is-open');
+    list.classList.remove('is-collapsed');
+    updateCommentsToggle(postEl);
   }
 
   // AUDIO PLAYER
@@ -1077,6 +1136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <button class="del-comment">✕</button>
             </div>` : ''}`;
           commentsList.appendChild(cEl);
+          updateCommentsToggle(postEl);
         } else if (payload.eventType === 'UPDATE') {
           const cEl = commentsList.querySelector(`[data-comment-id="${payload.new.id}"]`);
           if (cEl) {
@@ -1317,6 +1377,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const commentBtn = e.target.closest('.focus-comment-btn');
     if (commentBtn) {
       animateClick(commentBtn);
+      // первое нажатие раскрывает все комментарии, второе ставит курсор в поле
+      const list = post.querySelector('.comments-list');
+      if (list && list.classList.contains('is-collapsed')) {
+        expandComments(post);
+        return;
+      }
       if (!currentUser) { showAuthModal('signin'); return; }
       post.querySelector('.comment-form input').focus();
       return;
@@ -1421,8 +1487,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       post_id: post.dataset.postId, user_id: currentUser.id, text
     });
     hideLoader(post.querySelector('.content'));
-    if (!error) input.value = '';
-    else showToast('Ошибка комментария');
+    if (!error) {
+      input.value = '';
+      expandComments(post);
+    } else showToast('Ошибка комментария');
   });
 
   // ЧУЖОЙ ПРОФИЛЬ
@@ -1532,6 +1600,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const fullscreenTerminal = document.querySelector('.terminal.is-fullscreen');
+    if (fullscreenTerminal) {
+      fullscreenTerminal.classList.remove('is-fullscreen');
+      document.body.classList.remove('terminal-fullscreen-open');
+      const btn = fullscreenTerminal.querySelector('.terminal-full');
+      if (btn) btn.innerHTML = '<i class="bi bi-arrows-fullscreen"></i>';
+      return;
+    }
     document.querySelectorAll('.modal.open, .share-modal.open, .edit-modal.open, .edit-profile-modal.open, .auth-modal.open, .fullscreen-create.open')
       .forEach(modal => modal.classList.remove('open'));
   });
@@ -2115,16 +2191,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 
-  function highlightInto(el, code, language) {
+  // подсветка для каждого языка: имена highlight.js + догрузка модулей по требованию
+  const HLJS_ALIASES = {
+    javascript: 'javascript', typescript: 'typescript', python: 'python', html: 'xml',
+    css: 'css', java: 'java', csharp: 'csharp', cpp: 'cpp', go: 'go', rust: 'rust',
+    php: 'php', ruby: 'ruby', swift: 'swift', kotlin: 'kotlin', sql: 'sql',
+    bash: 'bash', json: 'json'
+  };
+  const HLJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/';
+  const hljsLoading = new Map();
+
+  function loadHljsLanguage(name) {
+    if (!window.hljs) return Promise.resolve(false);
+    if (window.hljs.getLanguage(name)) return Promise.resolve(true);
+    if (hljsLoading.has(name)) return hljsLoading.get(name);
+    const promise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = HLJS_CDN + name + '.min.js';
+      script.onload = () => resolve(!!window.hljs.getLanguage(name));
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+    hljsLoading.set(name, promise);
+    return promise;
+  }
+
+  async function highlightInto(el, code, language) {
     el.textContent = code;
-    const paint = () => {
-      if (!window.hljs) return;
-      try {
-        el.innerHTML = window.hljs.highlight(code, { language, ignoreIllegals: true }).value;
-      } catch (e) { el.textContent = code; }
-    };
-    if (window.hljs) paint();
-    else window.addEventListener('load', paint, { once: true });
+    const name = HLJS_ALIASES[language] || language || 'plaintext';
+    if (!window.hljs) {
+      await new Promise((resolve) => {
+        if (window.hljs) return resolve();
+        window.addEventListener('load', resolve, { once: true });
+        setTimeout(resolve, 4000);
+      });
+    }
+    if (!window.hljs) return;
+    await loadHljsLanguage(name);
+    try {
+      el.innerHTML = window.hljs.highlight(code, { language: name, ignoreIllegals: true }).value;
+    } catch (e) {
+      el.textContent = code;
+    }
   }
 
   async function initProjectCard(card) {
@@ -2161,7 +2269,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
 
-      card.addEventListener('click', () => openProjectModal(project));
+      card.addEventListener('click', (event) => {
+        // кнопка запуска и окно вывода живут отдельно от открытия проекта
+        if (event.target.closest('.project-run-btn, .terminal, .terminal-head, .terminal-clear')) return;
+        openProjectModal(project);
+      });
       card.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -2230,7 +2342,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (kind === 'css') {
       html = `<!doctype html><meta charset="utf-8"><style>body{margin:16px;font-family:system-ui,sans-serif}${code}</style><body>${CSS_DEMO}`;
     } else {
-      html = `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<script>try { new Function(new TextDecoder().decode(Uint8Array.from(atob('${toBase64(code)}'), function (c) { return c.charCodeAt(0); })))(); } catch (e) { console.error((e && e.message) || e); }<\/script>`;
+      html = `<!doctype html><meta charset="utf-8">${CONSOLE_BRIDGE}<body></body><script>try { new Function(new TextDecoder().decode(Uint8Array.from(atob('${toBase64(code)}'), function (c) { return c.charCodeAt(0); })))(); } catch (e) { console.error((e && e.message) || e); }<\/script>`;
     }
 
     const frame = document.createElement('iframe');
@@ -2290,11 +2402,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function runProjectCode(language, code, out) {
+    const term = out.closest('.terminal');
+    if (term) term.classList.remove('collapsed');
     out.innerHTML = '';
     terminalLine(out, '$ run ' + (LANG_FILES[language] || 'main.txt'), 'muted');
+    const drawsOnPage = /document\.|canvas|createElement|innerHTML|querySelector|addEventListener/.test(code);
     try {
       if (language === 'html') runWeb('html', code, out, true);
-      else if (language === 'javascript') runWeb('javascript', code, out, false);
+      else if (language === 'javascript') runWeb('javascript', code, out, drawsOnPage);
       else if (language === 'css') runWeb('css', code, out, true);
       else if (language === 'python') await runPython(code, out);
       else if (language === 'json') runJson(code, out);
@@ -2334,6 +2449,937 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
   document.getElementById('pv-close').addEventListener('click', () => projectModal.classList.remove('open'));
+
+  // ============================================
+  // ВЫВОД: РАЗВЕРНУТЬ И НА ВЕСЬ ЭКРАН
+  // ============================================
+  function enhanceTerminal(term) {
+    if (!term || term.querySelector('.terminal-expand')) return;
+    const head = term.querySelector('.terminal-head');
+    if (!head) return;
+    const clear = head.querySelector('.terminal-clear');
+
+    const expand = document.createElement('button');
+    expand.type = 'button';
+    expand.className = 'terminal-icon terminal-expand';
+    expand.setAttribute('aria-label', 'Увеличить вывод');
+    expand.innerHTML = '<i class="bi bi-arrows-expand"></i>';
+    expand.addEventListener('click', (event) => {
+      event.stopPropagation();
+      term.classList.toggle('is-expanded');
+    });
+
+    const full = document.createElement('button');
+    full.type = 'button';
+    full.className = 'terminal-icon terminal-full';
+    full.setAttribute('aria-label', 'Вывод на весь экран');
+    full.innerHTML = '<i class="bi bi-arrows-fullscreen"></i>';
+    full.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const open = term.classList.toggle('is-fullscreen');
+      document.body.classList.toggle('terminal-fullscreen-open', open);
+      full.innerHTML = open ? '<i class="bi bi-fullscreen-exit"></i>' : '<i class="bi bi-arrows-fullscreen"></i>';
+    });
+
+    head.insertBefore(expand, clear || null);
+    head.insertBefore(full, clear || null);
+  }
+  document.querySelectorAll('.terminal').forEach(enhanceTerminal);
+  document.getElementById('pv-clear').addEventListener('click', () => {
+    document.getElementById('pv-output').innerHTML = '';
+  });
+
+  // ============================================
+  // ОКНО ВЫВОДА: РАЗВОРАЧИВАЕТСЯ ВНИЗ И СКРЫВАЕТСЯ ВВЕРХ
+  // ============================================
+  document.addEventListener('click', (event) => {
+    const head = event.target.closest('.terminal-head');
+    if (!head || event.target.closest('.terminal-clear, .terminal-icon')) return;
+    const term = head.closest('.terminal');
+    if (term) term.classList.toggle('collapsed');
+  });
+  document.addEventListener('keydown', (event) => {
+    const head = document.activeElement;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (!head || !head.classList || !head.classList.contains('terminal-head')) return;
+    event.preventDefault();
+    const term = head.closest('.terminal');
+    if (term) term.classList.toggle('collapsed');
+  });
+
+  // ============================================
+  // HTML-ФАЙЛЫ ИЗ ПОСТА: ЗАПУСК В ОКНЕ ВЫВОДА
+  // ============================================
+  function initFileRuns(article) {
+    article.querySelectorAll('.file-run-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const wrap = btn.closest('.post-file-wrap');
+        if (!wrap) return;
+        let term = wrap.querySelector('.terminal');
+        if (!term) {
+          term = document.createElement('div');
+          term.className = 'terminal post-file-terminal';
+          term.innerHTML = '<div class="terminal-head" role="button" tabindex="0"><i class="bi bi-terminal"></i> Вывод<i class="bi bi-chevron-down terminal-chevron"></i><button type="button" class="terminal-clear" aria-label="Очистить"><i class="bi bi-trash3"></i></button></div><div class="terminal-body"></div>';
+          wrap.appendChild(term);
+          enhanceTerminal(term);
+        }
+        term.classList.remove('collapsed');
+        const out = term.querySelector('.terminal-body');
+        out.innerHTML = '';
+        terminalLine(out, '$ run ' + (btn.dataset.fileUrl.split('/').pop() || 'index.html'), 'muted');
+        try {
+          const res = await fetch(btn.dataset.fileUrl);
+          if (!res.ok) throw new Error('Не удалось загрузить файл');
+          const code = await res.text();
+          runWeb('html', code, out, true);
+        } catch (error) {
+          terminalLine(out, (error && error.message) || 'Ошибка', 'error');
+        }
+      });
+    });
+  }
+
+  // ============================================
+  // ДИНАМИЧЕСКИЕ ОКНА ВЫВОДА: РАБОТАЮТ ТОЛЬКО НА ЭКРАНЕ
+  // ============================================
+  function pausePreviews(root) {
+    root.querySelectorAll('.run-preview').forEach((preview) => {
+      const frame = preview.querySelector('iframe');
+      if (!frame || !frame.srcdoc) return;
+      preview.dataset.pausedSrcdoc = frame.srcdoc;
+      if (frame.contentWindow) runFrames.delete(frame.contentWindow);
+      frame.remove();
+    });
+  }
+
+  function resumePreviews(root) {
+    root.querySelectorAll('.run-preview').forEach((preview) => {
+      if (preview.querySelector('iframe') || !preview.dataset.pausedSrcdoc) return;
+      const frame = document.createElement('iframe');
+      frame.className = 'run-frame';
+      frame.setAttribute('sandbox', 'allow-scripts allow-modals');
+      preview.appendChild(frame);
+      const out = preview.closest('.terminal-body');
+      if (out) runFrames.set(frame.contentWindow, { out });
+      frame.srcdoc = preview.dataset.pausedSrcdoc;
+    });
+  }
+
+  const supportsObserver = 'IntersectionObserver' in window;
+
+  // карточка проекта читает JSON только когда до неё доскроллили
+  const projectLoader = supportsObserver ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const card = entry.target;
+      projectLoader.unobserve(card);
+      if (!card.dataset.loaded) {
+        card.dataset.loaded = '1';
+        initProjectCard(card);
+      }
+    });
+  }, { rootMargin: '400px 0px' }) : null;
+
+  function observeProjectCard(card) {
+    if (!projectLoader) { initProjectCard(card); return; }
+    projectLoader.observe(card);
+  }
+
+  // страховка: если браузер не прислал наблюдателю кадр (фоновая вкладка),
+  // загружаем карточки, которые уже на экране
+  function loadVisibleProjectCards() {
+    document.querySelectorAll('.project-card').forEach((card) => {
+      if (card.dataset.loaded) return;
+      const rect = card.getBoundingClientRect();
+      if (rect.top > innerHeight + 800 || rect.bottom < -800) return;
+      card.dataset.loaded = '1';
+      initProjectCard(card);
+    });
+  }
+  window.addEventListener('load', () => setTimeout(loadVisibleProjectCards, 900));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') loadVisibleProjectCards();
+  });
+  setTimeout(loadVisibleProjectCards, 1500);
+
+  // вывод внутри поста пауза, когда пост ушёл с экрана
+  const postWatcher = supportsObserver ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) resumePreviews(entry.target);
+      else pausePreviews(entry.target);
+    });
+  }, { rootMargin: '100px 0px' }) : null;
+
+  function watchPost(article) {
+    if (postWatcher) postWatcher.observe(article);
+  }
+
+  // ============================================
+  // ИИ: «ПРИДУМАТЬ ЧТО-ТО НОВОЕ»
+  // ============================================
+  const aiBtn = document.getElementById('ai-generate-btn');
+
+  function aiPrompt(language) {
+    return [
+      'Придумай короткий визуально эффектный демо-проект на языке ' + langLabel(language) + '.',
+      'Требования: 25–60 строк, без внешних библиотек, без сети и без файлов; код самодостаточный.',
+      'Пусть код удивляет: генеративная графика, ASCII-арт, математика, анимация, трюки со стандартной библиотекой.',
+      'Для HTML — один файл с inline CSS и JS. Для CSS — только CSS.',
+      'Ответ строго JSON: { "title": "короткое название на русском", "code": "полный код с переносами \\n" }. Без markdown и пояснений.'
+    ].join(' ');
+  }
+
+  function parseAiJson(text) {
+    if (!text) return null;
+    const cleaned = String(text).replace(/```[a-z]*/gi, '').replace(/```/g, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start === -1 || end === -1) return null;
+    try {
+      const data = JSON.parse(cleaned.slice(start, end + 1));
+      if (!data || typeof data.code !== 'string' || !data.code.trim()) return null;
+      return { title: String(data.title || 'Идея ИИ').slice(0, 60), code: data.code };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function requestAiIdea(language) {
+    const config = window.AI_CONFIG || {};
+    if (!config.apiKey || !config.endpoint) return null;
+    const res = await fetch(config.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + config.apiKey
+      },
+      body: JSON.stringify({
+        model: config.model,
+        temperature: 0.9,
+        messages: [
+          { role: 'system', content: 'Ты придумываешь короткие эффектные демо-проекты для соцсети разработчиков. Отвечай только JSON без markdown.' },
+          { role: 'user', content: aiPrompt(language) }
+        ]
+      })
+    });
+    if (!res.ok) throw new Error('ИИ ответил ' + res.status);
+    const data = await res.json();
+    const text = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+    return parseAiJson(text);
+  }
+
+  const IDEA_BANK = {
+    javascript: [
+      () => ({
+        title: 'Живое созвездие',
+        code: [
+          "const canvas = document.createElement('canvas');",
+          "canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#05060a';",
+          "document.body.appendChild(canvas);",
+          "const ctx = canvas.getContext('2d');",
+          "let w = 0, h = 0;",
+          "function resize() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }",
+          "resize();",
+          "addEventListener('resize', resize);",
+          "const N = 90;",
+          "const pts = Array.from({ length: N }, () => ({",
+          "  x: Math.random() * w, y: Math.random() * h,",
+          "  vx: (Math.random() - 0.5) * 0.7, vy: (Math.random() - 0.5) * 0.7,",
+          "  r: Math.random() * 1.6 + 0.6",
+          "}));",
+          "function frame() {",
+          "  ctx.fillStyle = 'rgba(5,6,10,0.35)';",
+          "  ctx.fillRect(0, 0, w, h);",
+          "  for (const p of pts) {",
+          "    p.x += p.vx; p.y += p.vy;",
+          "    if (p.x < 0 || p.x > w) p.vx *= -1;",
+          "    if (p.y < 0 || p.y > h) p.vy *= -1;",
+          "    ctx.beginPath();",
+          "    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);",
+          "    ctx.fillStyle = 'rgba(130,205,255,0.9)';",
+          "    ctx.fill();",
+          "  }",
+          "  for (let i = 0; i < N; i++) {",
+          "    for (let j = i + 1; j < N; j++) {",
+          "      const a = pts[i], b = pts[j];",
+          "      const d = Math.hypot(a.x - b.x, a.y - b.y);",
+          "      if (d > 110) continue;",
+          "      ctx.strokeStyle = 'rgba(130,205,255,' + (1 - d / 110) * 0.35 + ')';",
+          "      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();",
+          "    }",
+          "  }",
+          "  requestAnimationFrame(frame);",
+          "}",
+          "frame();",
+          "console.log('Созвездие живо: ' + N + ' точек');"
+        ].join('\n')
+      }),
+      () => ({
+        title: 'Пульс-сетка',
+        code: [
+          "const canvas = document.createElement('canvas');",
+          "canvas.style.cssText = 'position:fixed;inset:0;background:#0b0d12;width:100%;height:100%';",
+          "document.body.appendChild(canvas);",
+          "const g = canvas.getContext('2d');",
+          "const GAP = 26;",
+          "let W = 0, H = 0, t = 0, mx = -999, my = -999;",
+          "function size() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }",
+          "size();",
+          "addEventListener('resize', size);",
+          "addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; });",
+          "(function loop() {",
+          "  t += 0.03;",
+          "  g.fillStyle = '#0b0d12';",
+          "  g.fillRect(0, 0, W, H);",
+          "  for (let gx = GAP; gx < W; gx += GAP) {",
+          "    for (let gy = GAP; gy < H; gy += GAP) {",
+          "      const d = Math.hypot(gx - mx, gy - my);",
+          "      const near = Math.max(0, 1 - d / 150);",
+          "      const r = 1.3 + Math.sin(t + gx * 0.02 + gy * 0.02) * 0.9 + near * 4;",
+          "      g.beginPath();",
+          "      g.arc(gx, gy, Math.max(0.6, r), 0, Math.PI * 2);",
+          "      g.fillStyle = 'rgba(140,220,255,' + (0.2 + near * 0.7) + ')';",
+          "      g.fill();",
+          "    }",
+          "  }",
+          "  requestAnimationFrame(loop);",
+          "})();",
+          "console.log('Сетка ожила, двигай мышкой');"
+        ].join('\n')
+      })
+    ],
+    python: [
+      () => ({
+        title: 'Спираль простых чисел',
+        code: [
+          'import math',
+          '',
+          'SIZE = 25',
+          '',
+          'def is_prime(n):',
+          '    if n < 2:',
+          '        return False',
+          '    for i in range(2, int(math.sqrt(n)) + 1):',
+          '        if n % i == 0:',
+          '            return False',
+          '    return True',
+          '',
+          'grid = [[" "] * SIZE for _ in range(SIZE)]',
+          'x = y = SIZE // 2',
+          'n = 1',
+          'step = 1',
+          'd = 0',
+          'dirs = [(1, 0), (0, -1), (-1, 0), (0, 1)]',
+          '',
+          'while n < SIZE * SIZE:',
+          '    for _ in range(2):',
+          '        dx, dy = dirs[d % 4]',
+          '        for _ in range(step):',
+          '            n += 1',
+          '            x += dx',
+          '            y += dy',
+          '            if 0 <= x < SIZE and 0 <= y < SIZE:',
+          '                grid[y][x] = "#" if is_prime(n) else "."',
+          '        d += 1',
+          '    step += 1',
+          '',
+          'for row in grid:',
+          '    print(" ".join(row))',
+          '',
+          'print("Простых чисел на спирали:", sum(row.count("#") for row in grid))'
+        ].join('\n')
+      }),
+      () => ({
+        title: 'Мандала из символов',
+        code: [
+          'import math',
+          '',
+          'W, H = 61, 31',
+          'cx, cy = (W - 1) / 2, (H - 1) / 2',
+          'chars = " .:-=+*#%@"',
+          '',
+          'for row in range(H):',
+          '    line = ""',
+          '    for col in range(W):',
+          '        dx = (col - cx) / (W / 2)',
+          '        dy = (row - cy) / (H / 2) * 2',
+          '        r = math.hypot(dx, dy)',
+          '        a = math.atan2(dy, dx)',
+          '        v = math.sin(r * 14 - 1.2) * math.cos(a * 6 + r * 4)',
+          '        v = (v + 1) / 2',
+          '        line += chars[min(len(chars) - 1, int(v * len(chars)))]',
+          '    print(line)',
+          '',
+          'print("Мандала построена", W, "x", H)'
+        ].join('\n')
+      })
+    ],
+    html: [
+      () => ({
+        title: 'Живая сетка',
+        code: [
+          '<!doctype html>',
+          '<html lang="ru">',
+          '<head>',
+          '<meta charset="utf-8">',
+          '<style>',
+          '  body { margin: 0; min-height: 100vh; display: grid; place-content: center;',
+          '         background: radial-gradient(circle at 50% 40%, #10131a, #05060a); }',
+          '  .grid { display: grid; grid-template-columns: repeat(14, 16px); gap: 8px; }',
+          '  .cell { width: 16px; height: 16px; border-radius: 50%; background: #1d2433;',
+          '          transition: background .25s, transform .25s; }',
+          '  .cell.on { background: #7fd4ff; transform: scale(1.5); box-shadow: 0 0 14px #7fd4ff; }',
+          '</style>',
+          '</head>',
+          '<body>',
+          '<div class="grid" id="grid"></div>',
+          '<script>',
+          '  const grid = document.getElementById("grid");',
+          '  for (let i = 0; i < 140; i++) {',
+          '    const cell = document.createElement("div");',
+          '    cell.className = "cell";',
+          '    grid.appendChild(cell);',
+          '  }',
+          '  const cells = Array.from(grid.children);',
+          '  let tick = 0;',
+          '  setInterval(() => {',
+          '    tick++;',
+          '    cells.forEach((cell, i) => {',
+          '      const col = i % 14, row = Math.floor(i / 14);',
+          '      const wave = Math.sin(col * 0.6 + tick * 0.25) + Math.cos(row * 0.5 - tick * 0.2);',
+          '      cell.classList.toggle("on", wave > 1.2);',
+          '    });',
+          '  }, 160);',
+          '  console.log("Сетка ожила");',
+          '<\/script>',
+          '</body>',
+          '</html>'
+        ].join('\n')
+      }),
+      () => ({
+        title: 'Глитч-заголовок',
+        code: [
+          '<style>',
+          '  body { margin: 0; height: 100vh; display: grid; place-items: center;',
+          '         background: #05060a; font-family: system-ui, sans-serif; }',
+          '  .glitch { position: relative; font-size: 44px; font-weight: 800;',
+          '            color: #fff; letter-spacing: -1px; }',
+          '  .glitch::before, .glitch::after { content: attr(data-text); position: absolute; inset: 0; }',
+          '  .glitch::before { color: #ff2e6e; animation: g1 2.4s infinite; }',
+          '  .glitch::after { color: #26f0ff; animation: g2 1.8s infinite; }',
+          '  @keyframes g1 {',
+          '    0%, 100% { transform: translate(0); opacity: 0; }',
+          '    20% { transform: translate(-3px, 2px); opacity: .9; }',
+          '    40% { transform: translate(2px, -2px); opacity: .6; }',
+          '    60% { transform: translate(-2px, 1px); opacity: .8; }',
+          '  }',
+          '  @keyframes g2 {',
+          '    0%, 100% { transform: translate(0); opacity: 0; }',
+          '    30% { transform: translate(3px, -1px); opacity: .8; }',
+          '    55% { transform: translate(-3px, 2px); opacity: .5; }',
+          '    75% { transform: translate(1px, 2px); opacity: .7; }',
+          '  }',
+          '</style>',
+          '<div class="glitch" data-text="CODIFY">CODIFY</div>',
+          '<script>console.log("Глитч включён");<\/script>'
+        ].join('\n')
+      })
+    ],
+    css: [
+      () => ({
+        title: 'Неоновый поток',
+        code: [
+          'body {',
+          '  margin: 16px;',
+          '  font-family: system-ui, sans-serif;',
+          '  background: #07080d;',
+          '  color: #e8f1ff;',
+          '}',
+          'h1 {',
+          '  font-size: 34px;',
+          '  font-weight: 800;',
+          '  letter-spacing: -1px;',
+          '  margin: 0 0 10px;',
+          '  background: linear-gradient(90deg, #26f0ff, #a855f7, #26f0ff);',
+          '  background-size: 300% 100%;',
+          '  -webkit-background-clip: text;',
+          '  background-clip: text;',
+          '  color: transparent;',
+          '  animation: shift 6s linear infinite;',
+          '}',
+          'p { color: #9aa8bf; line-height: 1.6; max-width: 34ch; }',
+          'button {',
+          '  margin-top: 12px;',
+          '  padding: 10px 18px;',
+          '  border: 1px solid #2a3448;',
+          '  border-radius: 999px;',
+          '  background: #10151f;',
+          '  color: #e8f1ff;',
+          '  cursor: pointer;',
+          '  transition: transform .2s, box-shadow .3s;',
+          '}',
+          'button:hover {',
+          '  transform: translateY(-2px);',
+          '  box-shadow: 0 0 24px rgba(38, 240, 255, .45);',
+          '}',
+          '@keyframes shift { to { background-position: 300% 0; } }'
+        ].join('\n')
+      }),
+      () => ({
+        title: 'Стеклянная карточка',
+        code: [
+          'body {',
+          '  margin: 16px;',
+          '  padding: 22px;',
+          '  border-radius: 18px;',
+          '  background: linear-gradient(140deg, #101a2c, #1b1030 60%, #05060a);',
+          '  color: #fff;',
+          '  font-family: system-ui, sans-serif;',
+          '  box-shadow: 0 20px 60px rgba(0, 0, 0, .45);',
+          '}',
+          'h1 {',
+          '  margin: 0 0 8px;',
+          '  font-size: 28px;',
+          '  letter-spacing: -0.5px;',
+          '}',
+          'p { color: rgba(255, 255, 255, .65); line-height: 1.6; }',
+          'button {',
+          '  padding: 10px 18px;',
+          '  border: 1px solid rgba(255, 255, 255, .18);',
+          '  border-radius: 12px;',
+          '  background: rgba(255, 255, 255, .08);',
+          '  color: #fff;',
+          '  backdrop-filter: blur(8px);',
+          '  cursor: pointer;',
+          '  transition: background .25s, transform .2s;',
+          '}',
+          'button:hover { background: rgba(255, 255, 255, .18); transform: translateY(-1px); }'
+        ].join('\n')
+      })
+    ],
+    typescript: [
+      () => ({
+        title: 'Спираль в консоли',
+        code: [
+          'type Point = { x: number; y: number };',
+          '',
+          'function spiral(size: number): string {',
+          '  const grid: string[][] = Array.from({ length: size }, () => Array(size).fill(" "));',
+          '  const dirs: Point[] = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];',
+          '  let x = Math.floor(size / 2);',
+          '  let y = x;',
+          '  let step = 1;',
+          '  let n = 1;',
+          '  let d = 0;',
+          '  while (n < size * size) {',
+          '    for (let twice = 0; twice < 2; twice++) {',
+          '      const dir = dirs[d % 4];',
+          '      for (let i = 0; i < step; i++) {',
+          '        x += dir.x;',
+          '        y += dir.y;',
+          '        n++;',
+          '        if (x >= 0 && x < size && y >= 0 && y < size) {',
+          '          grid[y][x] = isPrime(n) ? "#" : ".";',
+          '        }',
+          '      }',
+          '      d++;',
+          '    }',
+          '    step++;',
+          '  }',
+          '  return grid.map((row) => row.join(" ")).join("\\n");',
+          '}',
+          '',
+          'function isPrime(n: number): boolean {',
+          '  if (n < 2) return false;',
+          '  for (let i = 2; i * i <= n; i++) if (n % i === 0) return false;',
+          '  return true;',
+          '}',
+          '',
+          'console.log(spiral(21));'
+        ].join('\n')
+      })
+    ],
+    java: [
+      () => ({
+        title: 'Фрактал Мандельброта в консоли',
+        code: [
+          'public class Mandelbrot {',
+          '    public static void main(String[] args) {',
+          '        int width = 72, height = 32;',
+          '        String ramp = " .:-=+*#%@";',
+          '        for (int row = 0; row < height; row++) {',
+          '            StringBuilder line = new StringBuilder();',
+          '            for (int col = 0; col < width; col++) {',
+          '                double cr = -2.2 + 3.2 * col / width;',
+          '                double ci = -1.2 + 2.4 * row / height;',
+          '                double zr = 0, zi = 0;',
+          '                int iter = 0;',
+          '                while (zr * zr + zi * zi < 4 && iter < 60) {',
+          '                    double t = zr * zr - zi * zi + cr;',
+          '                    zi = 2 * zr * zi + ci;',
+          '                    zr = t;',
+          '                    iter++;',
+          '                }',
+          '                line.append(ramp.charAt(iter * ramp.length() / 60));',
+          '            }',
+          '            System.out.println(line);',
+          '        }',
+          '    }',
+          '}'
+        ].join('\n')
+      })
+    ],
+    csharp: [
+      () => ({
+        title: 'Жизнь Конвея',
+        code: [
+          'using System;',
+          '',
+          'class Life {',
+          '    static void Main() {',
+          '        const int N = 32;',
+          '        var grid = new bool[N, N];',
+          '        var rnd = new Random(7);',
+          '        for (int y = 0; y < N; y++)',
+          '            for (int x = 0; x < N; x++)',
+          '                grid[y, x] = rnd.NextDouble() > 0.7;',
+          '',
+          '        for (int gen = 0; gen < 24; gen++) {',
+          '            var next = new bool[N, N];',
+          '            for (int y = 0; y < N; y++)',
+          '                for (int x = 0; x < N; x++) {',
+          '                    int alive = 0;',
+          '                    for (int dy = -1; dy <= 1; dy++)',
+          '                        for (int dx = -1; dx <= 1; dx++)',
+          '                            if ((dx != 0 || dy != 0) && grid[(y + dy + N) % N, (x + dx + N) % N]) alive++;',
+          '                    next[y, x] = alive == 3 || (alive == 2 && grid[y, x]);',
+          '                }',
+          '            grid = next;',
+          '            Console.WriteLine($"Поколение {gen + 1}");',
+          '        }',
+          '    }',
+          '}'
+        ].join('\n')
+      })
+    ],
+    cpp: [
+      () => ({
+        title: 'Треугольник Серпинского',
+        code: [
+          '#include <iostream>',
+          '#include <vector>',
+          '',
+          'int main() {',
+          '    const int N = 32;',
+          '    std::vector<std::vector<int>> grid(N, std::vector<int>(N * 2, 0));',
+          '    grid[0][N - 1] = 1;',
+          '    for (int y = 1; y < N; y++) {',
+          '        for (int x = 1; x < N * 2 - 1; x++) {',
+          '            grid[y][x] = grid[y - 1][x - 1] ^ grid[y - 1][x + 1];',
+          '        }',
+          '    }',
+          '    for (int y = 0; y < N; y++) {',
+          '        for (int x = 0; x < N * 2; x++)',
+          '            std::cout << (grid[y][x] ? "*" : " ");',
+          '        std::cout << "\\n";',
+          '    }',
+          '    return 0;',
+          '}'
+        ].join('\n')
+      })
+    ],
+    go: [
+      () => ({
+        title: 'Мандельброт на горутинах',
+        code: [
+          'package main',
+          '',
+          'import (',
+          '\t"fmt"',
+          '\t"sync"',
+          ')',
+          '',
+          'func main() {',
+          '\tconst width, height = 72, 30',
+          '\trows := make([]string, height)',
+          '\tvar wg sync.WaitGroup',
+          '\tfor y := 0; y < height; y++ {',
+          '\t\twg.Add(1)',
+          '\t\tgo func(y int) {',
+          '\t\t\tdefer wg.Done()',
+          '\t\t\tline := make([]byte, 0, width)',
+          '\t\t\tfor x := 0; x < width; x++ {',
+          '\t\t\t\tcr := -2.2 + 3.2*float64(x)/width',
+          '\t\t\t\tci := -1.2 + 2.4*float64(y)/height',
+          '\t\t\t\tzr, zi := 0.0, 0.0',
+          '\t\t\t\titer := 0',
+          '\t\t\t\tfor zr*zr+zi*zi < 4 && iter < 50 {',
+          '\t\t\t\t\tzr, zi = zr*zr-zi*zi+cr, 2*zr*zi+ci',
+          '\t\t\t\t\titer++',
+          '\t\t\t\t}',
+          '\t\t\t\tline = append(line, " .:-=+*#%@"[iter*10/50])',
+          '\t\t\t}',
+          '\t\t\trows[y] = string(line)',
+          '\t\t}(y)',
+          '\t}',
+          '\twg.Wait()',
+          '\tfor _, row := range rows {',
+          '\t\tfmt.Println(row)',
+          '\t}',
+          '}'
+        ].join('\n')
+      })
+    ],
+    rust: [
+      () => ({
+        title: 'Снежинка Коха',
+        code: [
+          'fn koch(points: &[(f64, f64)], depth: u32) -> Vec<(f64, f64)> {',
+          '    if depth == 0 {',
+          '        return points.to_vec();',
+          '    }',
+          '    let mut out = Vec::new();',
+          '    for pair in points.windows(2) {',
+          '        let (x1, y1) = pair[0];',
+          '        let (x2, y2) = pair[1];',
+          '        let (dx, dy) = ((x2 - x1) / 3.0, (y2 - y1) / 3.0);',
+          '        let a = (x1, y1);',
+          '        let b = (x1 + dx, y1 + dy);',
+          '        let c = (x1 + dx * 1.5 - dy * 0.866, y1 + dy * 1.5 + dx * 0.866);',
+          '        let d = (x1 + dx * 2.0, y1 + dy * 2.0);',
+          '        out.extend([a, b, c, d, (x2, y2)]);',
+          '    }',
+          '    out',
+          '}',
+          '',
+          'fn main() {',
+          '    let start = vec![(0.0, 0.0), (0.0, 1.0), (0.866, 0.5), (0.0, 0.0)];',
+          '    let curve = koch(&start, 4);',
+          '    for (x, y) in curve.iter().take(12) {',
+          '        println!("{:.4} {:.4}", x, y);',
+          '    }',
+          '    println!("Точек в снежинке: {}", curve.len());',
+          '}'
+        ].join('\n')
+      })
+    ],
+    php: [
+      () => ({
+        title: 'Дерево из символов',
+        code: [
+          '<?php',
+          '',
+          'function branch(int $level, int $width, int $spaces): void {',
+          '    if ($level === 0) {',
+          '        echo str_repeat(" ", $spaces) . "*\\n";',
+          '        return;',
+          '    }',
+          '    branch($level - 1, $width - 1, $spaces);',
+          '    echo str_repeat(" ", $spaces) . str_repeat("#", $width) . "\\n";',
+          '    branch($level - 1, $width - 1, $spaces + 1);',
+          '}',
+          '',
+          'for ($i = 1; $i <= 9; $i++) {',
+          '    echo str_repeat(" ", 9 - $i) . str_repeat("#", $i * 2 - 1) . "\\n";',
+          '}',
+          '',
+          'branch(4, 3, 8);',
+          'echo "\\nГотово\\n";'
+        ].join('\n')
+      })
+    ],
+    ruby: [
+      () => ({
+        title: 'L-система',
+        code: [
+          'def expand(axiom, rules, depth)',
+          '  depth.times do',
+          '    axiom = axiom.chars.map { |c| rules[c] || c }.join',
+          '  end',
+          '  axiom',
+          'end',
+          '',
+          'path = expand("F", { "F" => "F+F-F-F+F" }, 3)',
+          'x = 40',
+          'y = 10',
+          'angle = 0',
+          'path.each_char do |c|',
+          '  case c',
+          '  when "F"',
+          '    x += Math.cos(angle).round',
+          '    y += Math.sin(angle).round',
+          '  when "+" then angle += Math::PI / 2',
+          '  when "-" then angle -= Math::PI / 2',
+          '  end',
+          'end',
+          '',
+          'puts "Длина кривой: #{path.count("F")}"',
+          'puts "Конец: #{x}, #{y}"'
+        ].join('\n')
+      })
+    ],
+    swift: [
+      () => ({
+        title: 'Шум Перлина',
+        code: [
+          'import Foundation',
+          '',
+          'func fade(_ t: Double) -> Double { t * t * t * (t * (t * 6 - 15) + 10) }',
+          'func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }',
+          '',
+          'func hash(_ x: Int, _ y: Int) -> Double {',
+          '    var h = x &* 374761393 &+ y &* 668265263',
+          '    h = (h ^ (h >> 13)) &* 1274126177',
+          '    return Double(abs(h % 1000)) / 1000',
+          '}',
+          '',
+          'func noise(_ x: Double, _ y: Double) -> Double {',
+          '    let xi = Int(floor(x)), yi = Int(floor(y))',
+          '    let xf = x - Double(xi), yf = y - Double(yi)',
+          '    let u = fade(xf), v = fade(yf)',
+          '    let a = lerp(hash(xi, yi), hash(xi + 1, yi), u)',
+          '    let b = lerp(hash(xi, yi + 1), hash(xi + 1, yi + 1), u)',
+          '    return lerp(a, b, v)',
+          '}',
+          '',
+          'for row in 0..<16 {',
+          '    let line = (0..<60).map { noise(Double($0) * 0.12, Double(row) * 0.2) > 0.5 ? "#" : "." }',
+          '    print(line.joined())',
+          '}'
+        ].join('\n')
+      })
+    ],
+    kotlin: [
+      () => ({
+        title: 'Корутины и волна',
+        code: [
+          'import kotlinx.coroutines.*',
+          '',
+          'fun wave(x: Int, t: Int): Char {',
+          '    val v = kotlin.math.sin(x * 0.3 + t * 0.4)',
+          '    return if (v > 0.6) "#" else if (v > 0) "+" else "."',
+          '}',
+          '',
+          'fun main() = runBlocking {',
+          '    repeat(12) { t ->',
+          '        val line = (0 until 64).map { wave(it, t) }.joinToString("")',
+          '        println(line)',
+          '        delay(120)',
+          '    }',
+          '    println("Волна закончилась")',
+          '}'
+        ].join('\n')
+      })
+    ],
+    sql: [
+      () => ({
+        title: 'Фрактал рекурсией',
+        code: [
+          'WITH RECURSIVE levels AS (',
+          '  SELECT 0 AS depth, 1 AS width',
+          '  UNION ALL',
+          '  SELECT depth + 1, width * 2 FROM levels WHERE depth < 6',
+          '),',
+          'tree AS (',
+          '  SELECT depth, REPLICATE(\' \', 32 - width) +',
+          '         REPLICATE(\'*\', width * 2 - 1) AS branch',
+          '  FROM levels',
+          ')',
+          'SELECT depth, branch',
+          'FROM tree',
+          'ORDER BY depth;',
+          '',
+          '-- Итог: 7 уровней, 127 звёзд.'
+        ].join('\n')
+      })
+    ],
+    bash: [
+      () => ({
+        title: 'Анимация в терминале',
+        code: [
+          '#!/usr/bin/env bash',
+          'set -euo pipefail',
+          '',
+          'width=40',
+          'chars=(. o O @ *)',
+          '',
+          'for frame in $(seq 1 40); do',
+          '  line=""',
+          '  for ((i = 0; i < width; i++)); do',
+          '    pos=$(( (i + frame) % width ))',
+          '    idx=$(( pos * ${#chars[@]} / width ))',
+          '    line+="${chars[idx]}"',
+          '  done',
+          '  printf "\\r%s" "$line"',
+          '  sleep 0.08',
+          'done',
+          'echo',
+          'echo "Готово"'
+        ].join('\n')
+      })
+    ],
+    json: [
+      () => ({
+        title: 'Тема для редактора',
+        code: JSON.stringify({
+          name: 'codify-night',
+          type: 'dark',
+          colors: {
+            background: '#07080d',
+            foreground: '#e8f1ff',
+            cursor: '#26f0ff',
+            selection: '#1b2a44',
+            lineHighlight: '#0d1220'
+          },
+          tokens: {
+            keyword: '#ff7ab2',
+            string: '#6ee7a8',
+            number: '#7fd4ff',
+            comment: '#5b6b83',
+            function: '#c4a7ff'
+          }
+        }, null, 2)
+      })
+    ]
+  };
+
+  function localIdea(language) {
+    const bank = IDEA_BANK[language] || IDEA_BANK.javascript;
+    const pick = bank[Math.floor(Math.random() * bank.length)];
+    return pick();
+  }
+
+  aiBtn.addEventListener('click', async () => {
+    if (aiBtn.disabled) return;
+    const language = projectLangSelect.value;
+    const label = aiBtn.querySelector('span');
+    const oldLabel = label ? label.textContent : '';
+    aiBtn.disabled = true;
+    aiBtn.classList.add('loading');
+    if (label) label.textContent = 'Придумываю…';
+    try {
+      let idea = null;
+      try {
+        idea = await requestAiIdea(language);
+      } catch (error) {
+        console.warn('ИИ недоступен, беру встроенную идею:', error);
+      }
+      if (!idea) idea = localIdea(language);
+      projectTitleInput.value = idea.title;
+      projectCode.value = idea.code;
+      updateEditorLang();
+      syncGutter();
+      updatePublishButton();
+      showToast('Идея готова — запускаю');
+      runProjectCode(language, idea.code, projectOutput);
+    } catch (error) {
+      showToast('Не получилось придумать');
+    } finally {
+      aiBtn.disabled = false;
+      aiBtn.classList.remove('loading');
+      if (label) label.textContent = oldLabel;
+    }
+  });
 
   // INIT
   try { await initAuth(); } catch (err) { console.error(err); }

@@ -2639,3 +2639,308 @@ body {
   .sidebar a:hover, .post:hover { background: inherit; }
   .post:hover { box-shadow: none; }
 }
+
+/* ============================================ */
+/* ВЫВОД: РАЗВОРАЧИВАЕТСЯ ВНИЗ, СКРЫВАЕТСЯ ВВЕРХ   */
+/* ============================================ */
+.terminal-head {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.terminal-head:hover { color: var(--text); }
+.terminal-chevron {
+  margin-left: auto;
+  font-size: 12px;
+  transition: transform 260ms var(--ease-out);
+}
+.terminal-head .terminal-clear { margin-left: 8px; }
+.terminal-body {
+  transition: height 320ms var(--ease-out), padding 320ms var(--ease-out), opacity 220ms;
+}
+.terminal.collapsed .terminal-body {
+  height: 0 !important;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+.terminal.collapsed .terminal-chevron { transform: rotate(-90deg); }
+
+/* ============================================ */
+/* ИИ-КНОПКА                                     */
+/* ============================================ */
+.ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--t-fast), border-color var(--t-fast), opacity var(--t-fast), transform var(--t-fast);
+}
+.ai-btn i { color: #7c3aed; font-size: 13px; line-height: 1; }
+.ai-btn:hover { background: var(--surface-hover); border-color: var(--border-hover); }
+.ai-btn:active { transform: scale(0.97); }
+.ai-btn:disabled { opacity: 0.6; cursor: progress; }
+.ai-btn.loading i { animation: aiSpin 900ms linear infinite; }
+@keyframes aiSpin { to { transform: rotate(360deg); } }
+
+/* ============================================ */
+/* HTML-ФАЙЛ В ПОСТЕ: ЗАПУСК В ВЫВОДЕ            */
+/* ============================================ */
+.post-file-wrap { display: flex; flex-direction: column; gap: 6px; }
+.post-file-row { display: flex; gap: 6px; align-items: stretch; }
+.post-file-row .post-file-card { flex: 1; min-width: 0; }
+.file-run-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity var(--t-fast), transform var(--t-fast);
+}
+.file-run-btn i { font-size: 14px; line-height: 1; }
+.file-run-btn:hover { opacity: 0.85; }
+.file-run-btn:active { transform: scale(0.96); }
+.post-file-terminal { border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); }
+.post-file-terminal .terminal-body { height: 180px; }
+.post-file-terminal .run-preview { margin: -10px -12px 10px; }
+.post-file-terminal .run-preview iframe { height: 180px; }
+
+/* ============================================ */
+/* ПОДСВЕТКА СИНТАКСИСА ДЛЯ ВСЕХ ЯЗЫКОВ         */
+/* ============================================ */
+.hljs { color: #24292f; background: transparent; }
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-tag .hljs-name { color: #cf222e; }
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute { color: #0a7d33; }
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-built_in,
+.hljs-type { color: #0550ae; }
+.hljs-title,
+.hljs-title.function_,
+.hljs-section,
+.hljs-selector-id,
+.hljs-selector-class { color: #8250df; }
+.hljs-attr,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params { color: #953800; }
+.hljs-comment,
+.hljs-quote { color: #8b949e; font-style: italic; }
+.hljs-meta,
+.hljs-punctuation { color: #6e7781; }
+.hljs-tag { color: #116329; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+
+/* мягкая заливка под кодом проекта */
+.project-card-code,
+.project-code-view {
+  background: #fbfbfd;
+}
+
+@media (max-width: 520px) {
+  .ai-btn span { display: none; }
+  .ai-btn { padding: 0 8px; }
+  .file-run-btn { padding: 0 9px; }
+  .file-run-btn span { display: none; }
+  .post-file-terminal .terminal-body { height: 150px; }
+}
+
+@media (max-width: 380px) {
+  .editor-actions { gap: 4px; }
+  .editor-actions .run-btn { padding: 0 9px; font-size: 11px; }
+}
+
+/* ============================================ */
+/* КНОПКИ В ПОСТАХ: ОДИНАКОВЫЙ РАЗМЕР            */
+/* ============================================ */
+.actions { gap: 8px; }
+.actions button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.actions button i { font-size: 19px; line-height: 1; }
+.actions button:hover { opacity: 1; background: var(--surface); }
+.actions-left { gap: 6px; align-items: center; }
+.comment-form input { height: 32px; }
+.comment-form button {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.comment-form button:hover { opacity: 1; background: var(--surface); }
+.post-file-card { min-height: 52px; }
+.file-run-btn { min-height: 52px; }
+
+/* ============================================ */
+/* КОММЕНТАРИИ: СВЁРНУТЫЕ ДВА С ОБРЕЗКОЙ          */
+/* ============================================ */
+.comment-item > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.comments-list.is-collapsed .comment-item:nth-child(n + 3) { display: none; }
+.comments-list.is-collapsed .comment-item > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.comments-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--t-fast);
+}
+.comments-toggle:hover { color: var(--text); }
+.comments-toggle i { font-size: 11px; }
+
+/* ============================================ */
+/* ВЫВОД: УВЕЛИЧИТЬ И НА ВЕСЬ ЭКРАН               */
+/* ============================================ */
+.terminal-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: 2px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--light);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.terminal-icon:hover { color: var(--text); background: var(--surface-hover); }
+.terminal-head .terminal-clear { margin-left: 2px; }
+
+.terminal.is-expanded .terminal-body { height: clamp(340px, 55vh, 520px); }
+
+.terminal.is-fullscreen {
+  position: fixed;
+  inset: 10px;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.terminal.is-fullscreen .terminal-head { flex-shrink: 0; background: var(--surface); }
+.terminal.is-fullscreen .terminal-body {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.terminal.is-fullscreen .run-preview {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+.terminal.is-fullscreen .run-preview iframe { height: 100%; }
+.terminal.is-fullscreen .terminal-line { padding: 0 12px; }
+.terminal.is-fullscreen .run-preview + .terminal-line { padding-top: 10px; }
+body.terminal-fullscreen-open { overflow: hidden; }
+
+/* ============================================ */
+/* СКАЧАТЬ ПРИЛОЖЕНИЕ                            */
+/* ============================================ */
+.download-box {
+  margin-top: auto;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.download-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--light);
+  padding: 0 8px 2px;
+}
+.download-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+.download-btn:hover { background: var(--surface-hover); border-color: var(--border-hover); }
+.download-btn:active { transform: scale(0.98); }
+.download-btn i { font-size: 14px; color: var(--muted); }
+.app.sidebar-collapsed .download-box { display: none; }
+.download-box-profile { margin: 0; padding: 0; border-top: none; }
+.download-box-profile .download-row .download-btn { flex: 1; justify-content: center; }
+
+@media (max-width: 768px) {
+  .sidebar .download-box { display: none; }
+  .actions button { width: 28px; height: 28px; }
+  .actions button i { font-size: 18px; }
+  .terminal.is-fullscreen { inset: 0; border-radius: 0; border: none; }
+}
+
+@media (max-width: 380px) {
+  .actions-left { gap: 4px; }
+  .comment-form button { padding: 0 8px; font-size: 11px; }
+  .download-box-profile .download-btn { font-size: 12px; padding: 0 8px; }
+}
