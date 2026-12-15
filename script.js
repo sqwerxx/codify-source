@@ -404,6 +404,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   function startTelegramLogin() {
     const errorEl = document.getElementById('signin-error');
     if (errorEl) errorEl.textContent = '';
+    // Telegram пускает только на адрес из /setdomain. В приложении страница
+    // может жить на local-адресе — тогда вход молча не сработает.
+    if (!/^https?:$/.test(window.location.protocol)) {
+      if (errorEl) errorEl.textContent = 'Вход через Telegram работает только на сайте Codify. Открой сайт в браузере и попробуй там. Или войди по email и паролю.';
+      return;
+    }
     if (telegramButton) telegramButton.disabled = true;
     getTelegramBotId()
       .then((botId) => {
@@ -414,7 +420,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         url.searchParams.set('return_to', window.location.origin + window.location.pathname);
         url.searchParams.set('request_access', 'write');
         url.searchParams.set('embed', '0');
-        window.location.href = url.toString();
+        // replace, а не href: адрес Codify не остаётся в истории, и вкладка
+        // не открывается заново — Telegram занимает текущую вкладку.
+        window.location.replace(url.toString());
       })
       .catch((error) => {
         if (telegramButton) telegramButton.disabled = false;
