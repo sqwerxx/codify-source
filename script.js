@@ -370,16 +370,69 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
+  // Старый виджет Telegram всегда открывал отдельное окно.
+  // Теперь входим через страницу Telegram в этом же окне: так работает
+  // и в браузере, и в приложении (WebView), где попапы часто пустые.
+  const telegramButton = document.getElementById('telegram-redirect-btn');
+
+  async function getTelegramBotId() {
+    if (telegramConfig.botId) return String(telegramConfig.botId);
+    const cached = sessionStorage.getItem('codify_tg_bot_id');
+    if (cached) return cached;
+    if (!telegramConfig.infoUrl) return '';
+    const res = await fetch(telegramConfig.infoUrl);
+    if (!res.ok) throw new Error('бот не отвечает');
+    const data = await res.json().catch(() => ({}));
+    if (!data.bot_id) throw new Error(data.error || 'нет bot_id');
+    sessionStorage.setItem('codify_tg_bot_id', String(data.bot_id));
+    return String(data.bot_id);
+  }
+
+  function startTelegramLogin() {
+    const errorEl = document.getElementById('signin-error');
+    if (errorEl) errorEl.textContent = '';
+    if (telegramButton) telegramButton.disabled = true;
+    getTelegramBotId()
+      .then((botId) => {
+        if (!botId) throw new Error('нет bot_id');
+        const url = new URL('https://oauth.telegram.org/auth');
+        url.searchParams.set('bot_id', botId);
+        url.searchParams.set('origin', window.location.origin);
+        url.searchParams.set('return_to', window.location.origin + window.location.pathname);
+        url.searchParams.set('request_access', 'write');
+        url.searchParams.set('embed', '0');
+        window.location.href = url.toString();
+      })
+      .catch(() => {
+        if (telegramButton) telegramButton.disabled = false;
+        if (errorEl) errorEl.textContent = 'Вход через Telegram сейчас недоступен. Попробуй email и пароль.';
+      });
+  }
+
+  telegramButton?.addEventListener('click', startTelegramLogin);
+
+  // Telegram возвращает данные в адресе страницы: #tgAuthResult=<base64>.
+  function readTelegramHash() {
+    const hash = String(window.location.hash || '');
+    const match = hash.match(/tgAuthResult=([^&]+)/);
+    if (!match) return null;
+    try {
+      const binary = atob(decodeURIComponent(match[1]));
+      const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+      const parsed = JSON.parse(new TextDecoder().decode(bytes));
+      return parsed && parsed.id ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   if (telegramEnabled) {
-    const widget = document.createElement('script');
-    widget.async = true;
-    widget.src = 'https://telegram.org/js/telegram-widget.js?22';
-    widget.setAttribute('data-telegram-login', telegramConfig.botUsername);
-    widget.setAttribute('data-size', 'large');
-    widget.setAttribute('data-radius', '6');
-    widget.setAttribute('data-userpic', 'false');
-    widget.setAttribute('data-onauth', 'onTelegramAuth(user)');
-    document.getElementById('telegram-login').appendChild(widget);
+    const tgResult = readTelegramHash();
+    if (tgResult) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      showAuthModal('signin');
+      window.onTelegramAuth(tgResult);
+    }
   }
 
   supabase.auth.onAuthStateChange(async (event, session) => {
@@ -471,6 +524,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const errorEl = document.getElementById('signup-error');
     const submitBtn = e.target.querySelector('.auth-submit');
 
+    if (!agreementsAccepted()) {
+      errorEl.textContent = 'Поставь обе галочки: Соглашение и Политика конфиденциальности';
+      return;
+    }
+
     const captchaToken = getCaptchaToken(signupCaptchaWidget);
     if (signupCaptchaWidget !== null && !captchaToken) {
       errorEl.textContent = 'Подтвердите, что вы не робот';
@@ -504,9 +562,70 @@ document.addEventListener('DOMContentLoaded', async () => {
       errorEl.textContent = translateAuthError(error);
       resetCaptcha(signupCaptchaWidget);
     } finally {
-      submitBtn.disabled = false;
       submitBtn.textContent = 'Зарегистрироваться';
+      syncSignupGate();
     }
+  });
+
+  // ============================================
+  // ЮРИДИЧЕСКИЕ ДОКУМЕНТЫ И СОГЛАСИЯ
+  // ============================================
+  const termsBox = document.getElementById('agree-terms');
+  const privacyBox = document.getElementById('agree-privacy');
+  const signupSubmitBtn = document.querySelector('#signup-form .auth-submit');
+
+  // Без двух галочек кнопка «Зарегистрироваться» недоступна.
+  function agreementsAccepted() {
+    return !!(termsBox && termsBox.checked && privacyBox && privacyBox.checked);
+  }
+
+  function syncSignupGate() {
+    if (!signupSubmitBtn) return;
+    const ok = agreementsAccepted();
+    signupSubmitBtn.disabled = !ok;
+    signupSubmitBtn.title = ok ? '' : 'Поставь обе галочки';
+  }
+
+  [termsBox, privacyBox].forEach((box) => {
+    if (box) box.addEventListener('change', syncSignupGate);
+  });
+  syncSignupGate();
+
+  const legalModal = document.getElementById('legal-modal');
+
+  function openLegal(doc) {
+    if (!legalModal) return;
+    const target = doc === 'privacy' ? 'privacy' : 'terms';
+    legalModal.querySelectorAll('.legal-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.doc === target);
+    });
+    document.getElementById('legal-doc-terms')?.classList.toggle('hidden', target !== 'terms');
+    document.getElementById('legal-doc-privacy')?.classList.toggle('hidden', target !== 'privacy');
+    const scroll = legalModal.querySelector('.legal-scroll');
+    if (scroll) scroll.scrollTop = 0;
+    legalModal.classList.add('open');
+  }
+
+  function closeLegal() {
+    legalModal?.classList.remove('open');
+  }
+
+  document.querySelectorAll('.legal-link').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      openLegal(link.dataset.doc);
+    });
+  });
+  legalModal?.querySelectorAll('.legal-tab').forEach((tab) => {
+    tab.addEventListener('click', () => openLegal(tab.dataset.doc));
+  });
+  document.getElementById('legal-close')?.addEventListener('click', closeLegal);
+  document.getElementById('legal-accept')?.addEventListener('click', closeLegal);
+  legalModal?.addEventListener('click', (event) => {
+    if (event.target === legalModal) closeLegal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && legalModal?.classList.contains('open')) closeLegal();
   });
 
   document.getElementById('verify-form').addEventListener('submit', async (e) => {

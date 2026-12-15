@@ -13,9 +13,13 @@ console.log('✅ Supabase initialized:', window.supabaseClient);
 // Вход через Telegram.
 // botUsername — имя бота из BotFather (без @). Пока пусто — кнопки нет.
 // url — адрес Edge Function (нужно задеплоить supabase/functions/telegram-auth).
+// infoUrl — id бота, чтобы страница входа Telegram открывалась в том же окне.
+// Нужно задеплоить supabase/functions/telegram-info.
 window.TELEGRAM_AUTH = {
   botUsername: 'codifyapp_bot',
-  url: SUPABASE_URL + '/functions/v1/telegram-auth'
+  botId: '',
+  url: SUPABASE_URL + '/functions/v1/telegram-auth',
+  infoUrl: SUPABASE_URL + '/functions/v1/telegram-info'
 };
 
 // ИИ для кнопки «Придумать что-то новое…».
