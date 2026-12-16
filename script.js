@@ -420,8 +420,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         url.searchParams.set('return_to', window.location.origin + window.location.pathname);
         url.searchParams.set('request_access', 'write');
         url.searchParams.set('embed', '0');
-        // replace, а не href: адрес Codify не остаётся в истории, и вкладка
-        // не открывается заново — Telegram занимает текущую вкладку.
+        // Telegram открываем в отдельном окне: вкладка Codify остаётся на месте.
+        // После входа окно Telegram само отдаёт данные сюда и закрывается.
+        const popup = window.open(
+          url.toString(),
+          'codify_telegram_login',
+          'popup=yes,width=520,height=700'
+        );
+        if (popup) {
+          popup.focus();
+          // если окно закрыли вручную — вернём кнопку, когда Codify снова в фокусе
+          window.addEventListener('focus', () => {
+            setTimeout(() => { if (telegramButton) telegramButton.disabled = false; }, 1200);
+          }, { once: true });
+          return;
+        }
+        // окно заблокировано браузером — входим в текущей вкладке
         window.location.replace(url.toString());
       })
       .catch((error) => {
@@ -431,6 +445,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   telegramButton?.addEventListener('click', startTelegramLogin);
+
+  // Окно Telegram после входа присылает данные сюда и закрывается.
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
+    const payload = event.data;
+    if (!payload || payload.type !== 'codify-tg-auth' || !payload.user) return;
+    if (telegramButton) telegramButton.disabled = false;
+    window.onTelegramAuth(payload.user);
+  });
 
   // Telegram возвращает данные в адресе страницы: #tgAuthResult=<base64>.
   function readTelegramHash() {
@@ -451,8 +474,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tgResult = readTelegramHash();
     if (tgResult) {
       history.replaceState(null, '', window.location.pathname + window.location.search);
-      showAuthModal('signin');
-      window.onTelegramAuth(tgResult);
+      // Страница открыта из окна входа: отдаём данные основной вкладке
+      // и закрываемся, чтобы у пользователя осталась одна вкладка Codify.
+      if (window.opener && window.opener !== window) {
+        try {
+          window.opener.postMessage(
+            { type: 'codify-tg-auth', user: tgResult },
+            window.location.origin
+          );
+        } catch (error) {
+          console.warn('Не удалось передать данные входа:', error);
+        }
+        window.close();
+      } else {
+        showAuthModal('signin');
+        window.onTelegramAuth(tgResult);
+      }
     }
   }
 
