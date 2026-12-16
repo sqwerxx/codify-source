@@ -594,10 +594,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   function telegramUserFromMessage(data) {
     if (!data) return null;
     if (typeof data === 'string') {
-      const fromLink = parseTelegramResult('?tgAuthResult=' + data);
-      if (fromLink) return fromLink;
+      const text = data.trim();
+      if (text.length < 8) return null;
       try {
-        const parsed = JSON.parse(data);
+        const parsed = decodeTelegramPayload(text);
+        if (parsed && parsed.id) return parsed;
+      } catch (error) {
+        // не base64 — проверим как JSON ниже
+      }
+      try {
+        const parsed = JSON.parse(text);
         return parsed && parsed.id ? parsed : null;
       } catch (error) {
         return null;
@@ -623,18 +629,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   // (oauth.telegram.org), но подпись всё равно проверяется на сервере.
   window.addEventListener('message', (event) => {
     if (event.source === window) return;
-    let preview = '';
-    try {
-      preview = typeof event.data === 'string'
-        ? event.data.slice(0, 120)
-        : JSON.stringify(event.data).slice(0, 200);
-    } catch (error) {
-      preview = 'не смог показать';
+    const data = event.data;
+    const fromTelegram = event.origin === 'https://oauth.telegram.org';
+
+    // Служебные сообщения виджета: "resize", "ready", "visible_off", "unauthorized".
+    if (fromTelegram && data && typeof data === 'object' && typeof data.event === 'string') {
+      tgLog('виджет Telegram: ' + data.event);
+      if (data.event === 'unauthorized') {
+        const errorEl = document.getElementById('signin-error');
+        if (errorEl) {
+          errorEl.textContent = 'Telegram не разрешает вход с адреса ' + window.location.hostname +
+            '. Домен бота не подтверждён. В BotFather: /setdomain → codifyapp_bot → ' + window.location.hostname;
+        }
+      }
+      return;
     }
-    tgLog('сообщение из окна, origin = ' + event.origin + ', данные: ' + preview);
-    const tgUser = telegramUserFromMessage(event.data);
+
+    const tgUser = telegramUserFromMessage(data);
     if (!tgUser) return;
-    tgLog('из сообщения достал данные входа, id', String(tgUser.id));
+    tgLog('получил данные входа из сообщения, id', String(tgUser.id));
     try { localStorage.removeItem(TG_PENDING_KEY); } catch (error) {}
     if (telegramButton) telegramButton.disabled = false;
     adoptExistingSession().then((ok) => {
