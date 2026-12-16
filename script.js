@@ -344,46 +344,107 @@ document.addEventListener('DOMContentLoaded', async () => {
   const TG_PENDING_KEY = 'codify_tg_auth';
   const TG_POPUP_NAME = 'codify_telegram_login';
   const telegramHandled = new Set();
+  const TG_CLAIM_KEY = 'codify_tg_claim';
+  const TG_LOG_KEY = 'codify_tg_log';
 
   function setTelegramVisible(visible) {
     if (telegramBlock) telegramBlock.hidden = !(visible && telegramEnabled);
   }
 
+  // Пишет шаги входа в консоль и в память браузера: по этим строкам видно,
+  // где именно рвётся вход.
+  function tgLog(...args) {
+    const text = args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+    try { console.info('Вход через Telegram:', text); } catch (error) {}
+    try {
+      const log = JSON.parse(localStorage.getItem(TG_LOG_KEY) || '[]');
+      log.push(text);
+      localStorage.setItem(TG_LOG_KEY, JSON.stringify(log.slice(-40)));
+    } catch (error) {}
+  }
+
+  function dumpTelegramLog() {
+    let log = [];
+    try { log = JSON.parse(localStorage.getItem(TG_LOG_KEY) || '[]'); } catch (error) { return; }
+    if (!log.length) return;
+    console.warn('Вход через Telegram — что было по шагам:');
+    log.slice(-20).forEach((line) => console.warn('  ' + line));
+  }
+
+  // Сообщение прямо в окне входа: консоль в маленьком окне никто не видит.
+  function showTelegramMessage(text, isError) {
+    let el = document.getElementById('tg-popup-message');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'tg-popup-message';
+      el.style.cssText = 'position:fixed;z-index:99999;left:0;right:0;top:0;padding:12px 16px;' +
+        'font:14px/1.45 sans-serif;color:#fff;text-align:center';
+      document.body.appendChild(el);
+    }
+    el.style.background = isError ? '#b3261e' : '#1f6f43';
+    el.textContent = text;
+  }
+
+  // Сессия могла появиться из окна входа: тогда повторно проверять нечего.
+  async function adoptExistingSession() {
+    const { data } = await supabase.auth.getSession();
+    const session = data && data.session;
+    if (!session || !session.user) return false;
+    tgLog('сессия уже есть, повторно не вхожу');
+    hideAuthModal();
+    showToast('Добро пожаловать!');
+    return true;
+  }
+
   // Меняет данные Telegram на сессию Supabase.
-  async function completeTelegramLogin(tgUser) {
-    if (!tgUser || !tgUser.id) return;
+  async function completeTelegramLogin(tgUser, options = {}) {
+    const fromPopup = !!options.fromPopup;
+    if (!tgUser || !tgUser.id) {
+      tgLog('в данных Telegram нет id, поля:', Object.keys(tgUser || {}).join(',') || 'нет полей');
+      return false;
+    }
     const loginKey = String(tgUser.id) + ':' + String(tgUser.auth_date || '');
-    if (telegramHandled.has(loginKey)) return;
+    if (telegramHandled.has(loginKey)) {
+      tgLog('этот вход уже обрабатывался');
+      return false;
+    }
     telegramHandled.add(loginKey);
+    try { localStorage.setItem(TG_CLAIM_KEY, loginKey); } catch (error) {}
 
     const errorEl = document.getElementById('signin-error');
     if (errorEl) errorEl.textContent = '';
     try {
+      tgLog('вхожу, id Telegram', String(tgUser.id), 'поля:', Object.keys(tgUser).join(','));
       const res = await fetch(telegramConfig.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(tgUser)
       });
       const data = await res.json().catch(() => ({}));
+      tgLog('telegram-auth ответила', String(res.status));
       if (!res.ok || !data.token_hash) {
         const reason = data.error || data.message || `ошибка ${res.status}`;
         throw new Error(`Не удалось войти через Telegram: ${reason}`);
       }
       // generateLink делает токен типа magiclink, но часть версий Supabase
-      // принимает его и как email. Пробуем оба, ошибку пишем в консоль.
+      // принимает его и как email. Пробуем оба и пишем ошибки.
       let { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
       if (error) {
-        console.warn('Вход через Telegram: verifyOtp magiclink —', error.message);
+        tgLog('verifyOtp magiclink —', error.message);
         const retry = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
         error = retry.error;
-        if (error) console.warn('Вход через Telegram: verifyOtp email —', error.message);
+        if (error) tgLog('verifyOtp email —', error.message);
       }
       if (error) throw error;
+      tgLog('сессия получена — вошёл');
       hideAuthModal();
       showToast('Добро пожаловать!');
+      return true;
     } catch (error) {
+      tgLog('ошибка:', error.message);
       if (errorEl) errorEl.textContent = error.message;
-      console.warn('Вход через Telegram:', error.message);
+      if (fromPopup) showTelegramMessage(error.message, true);
+      return false;
     } finally {
       if (telegramButton) telegramButton.disabled = false;
     }
@@ -394,13 +455,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Отдаёт данные входа основной вкладке: сообщением и запасной копией
   // в localStorage — так вход дойдёт, даже если браузер потерял связь окон.
-  function handoffTelegramResult(tgResult) {
+  function relayTelegramResult(tgResult) {
     try {
       localStorage.setItem(TG_PENDING_KEY, JSON.stringify({ user: tgResult, at: Date.now() }));
     } catch (error) {
-      console.warn('Не удалось сохранить данные входа:', error);
+      tgLog('не сохранил копию данных:', error.message);
     }
-    console.info('Вход через Telegram: получил данные, отдаю на Codify');
+    if (window.opener && window.opener !== window) {
+      try {
+        window.opener.postMessage({ type: 'codify-tg-auth', user: tgResult }, window.location.origin);
+      } catch (error) {
+        tgLog('не передал данные в основную вкладку:', error.message);
+      }
+    }
+  }
+
+  function handoffTelegramResult(tgResult) {
+    tgLog('получил данные входа, отдаю на Codify');
+    relayTelegramResult(tgResult);
     const isOurPopup = window.name === TG_POPUP_NAME;
     if (window.opener && window.opener !== window) {
       try {
@@ -419,7 +491,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Основная вкладка забирает данные, которые оставило окно Telegram.
-  function takeStoredTelegramResult() {
+  async function takeStoredTelegramResult() {
     if (window.name === TG_POPUP_NAME) return;
     let raw = null;
     try { raw = localStorage.getItem(TG_PENDING_KEY); } catch (error) { return; }
@@ -429,6 +501,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { payload = JSON.parse(raw); } catch (error) { return; }
     if (!payload || !payload.user || !payload.user.id) return;
     if (Date.now() - Number(payload.at || 0) > 10 * 60 * 1000) return;
+    tgLog('нашёл данные входа в памяти браузера, id', String(payload.user.id));
+    if (await adoptExistingSession()) return;
     showAuthModal('signin');
     completeTelegramLogin(payload.user);
   }
@@ -441,9 +515,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!document.hidden) takeStoredTelegramResult();
   });
 
-  // Старый виджет Telegram всегда открывал отдельное окно.
-  // Теперь входим через страницу Telegram в отдельном окне: вкладка Codify
-  // остаётся на месте, а данные входа возвращаются в неё.
   const telegramButton = document.getElementById('telegram-redirect-btn');
 
   async function getTelegramBotId() {
@@ -493,7 +564,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         url.searchParams.set('embed', '0');
         // Telegram открываем в отдельном окне с тем же именем, что в TG_POPUP_NAME:
         // по этому имени страница понимает, что вернулась именно в это окно.
-        console.info('Вход через Telegram: открываю окно, bot_id =', botId);
+        tgLog('открываю окно, bot_id = ' + botId);
         const popup = window.open(
           url.toString(),
           TG_POPUP_NAME,
@@ -505,11 +576,27 @@ document.addEventListener('DOMContentLoaded', async () => {
           // входа в конец адреса (#tgAuthResult=...) и может вернуть окно на
           // любую страницу нашего сайта. Заодно проверяем копию в localStorage.
           let lastSeen = '';
-          const watcher = setInterval(() => {
-            takeStoredTelegramResult();
+          const watcher = setInterval(async () => {
+            await takeStoredTelegramResult();
             if (popup.closed) {
               clearInterval(watcher);
               if (telegramButton) telegramButton.disabled = false;
+              tgLog('окно входа закрылось');
+              setTimeout(async () => {
+                const { data } = await supabase.auth.getSession();
+                const session = data && data.session;
+                if (session && session.user) {
+                  if (!currentUser) {
+                    tgLog('сессия есть — обновляю страницу');
+                    window.location.reload();
+                  } else {
+                    tgLog('сессия уже применена');
+                  }
+                } else {
+                  tgLog('сессии нет — вход не состоялся');
+                  dumpTelegramLog();
+                }
+              }, 1000);
               return;
             }
             let href = '';
@@ -521,9 +608,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             if (!href || href === lastSeen || href.indexOf('about:') === 0) return;
             lastSeen = href;
-            console.info('Вход через Telegram: окно вернулось на', href.split('#')[0]);
+            tgLog('окно вернулось на ' + href.split('#')[0]);
             const tgResult = parseTelegramResult(href);
             if (!tgResult) return;
+            const claimKey = String(tgResult.id) + ':' + String(tgResult.auth_date || '');
+            let claim = null;
+            try { claim = localStorage.getItem(TG_CLAIM_KEY); } catch (error) {}
+            if (claim === claimKey) {
+              // вход уже делает само окно
+              clearInterval(watcher);
+              tgLog('данные входа уже обрабатывает окно');
+              return;
+            }
             clearInterval(watcher);
             try { popup.close(); } catch (error) {}
             if (telegramButton) telegramButton.disabled = false;
@@ -553,10 +649,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (event.origin !== window.location.origin) return;
     const payload = event.data;
     if (!payload || payload.type !== 'codify-tg-auth' || !payload.user) return;
+    tgLog('окно прислало данные входа, id', String(payload.user.id));
     try { localStorage.removeItem(TG_PENDING_KEY); } catch (error) {}
     if (telegramButton) telegramButton.disabled = false;
-    showAuthModal('signin');
-    completeTelegramLogin(payload.user);
+    adoptExistingSession().then((ok) => {
+      if (ok) return;
+      showAuthModal('signin');
+      completeTelegramLogin(payload.user);
+    });
   });
 
   // Telegram возвращает данные в адресе страницы: #tgAuthResult=<base64>.
@@ -593,9 +693,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tgResult = readTelegramHash();
     if (tgResult) {
       history.replaceState(null, '', window.location.pathname + window.location.search);
-      // Страница открыта окном входа: отдаём данные основной вкладке
-      // и закрываемся, чтобы у пользователя осталась одна вкладка Codify.
-      if (!handoffTelegramResult(tgResult)) {
+      tgLog('в адресе есть данные входа, id', String(tgResult.id),
+        'окно входа:', window.name === TG_POPUP_NAME ? 'да' : 'нет');
+      if (window.name === TG_POPUP_NAME) {
+        // Окно входа входит само: сессия ложится в память браузера, и её
+        // подхватывает основная вкладка. Так ничего не теряется по дороге.
+        relayTelegramResult(tgResult);
+        showTelegramMessage('Входим в Codify…', false);
+        completeTelegramLogin(tgResult, { fromPopup: true }).then((ok) => {
+          if (!ok) return;
+          showTelegramMessage('Готово. Окно закроется.', false);
+          setTimeout(() => { try { window.close(); } catch (error) {} }, 800);
+        });
+      } else if (!handoffTelegramResult(tgResult)) {
         try { localStorage.removeItem(TG_PENDING_KEY); } catch (error) {}
         showAuthModal('signin');
         completeTelegramLogin(tgResult);
