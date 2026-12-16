@@ -543,107 +543,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     return String(data.bot_id);
   }
 
+  // Официальный виджет Telegram. Он сам открывает нужное окно и сам отдаёт
+  // данные входа в onTelegramAuth. Самодельное окно Telegram закрывало,
+  // ничего не прислав, — поэтому используем то, что поддерживает сам Telegram.
+  let telegramWidgetMounted = false;
+
+  function mountTelegramWidget() {
+    if (telegramWidgetMounted) return false;
+    const block = telegramBlock || document.getElementById('telegram-auth-block');
+    if (!block || !telegramConfig.botUsername) return false;
+    telegramWidgetMounted = true;
+    const slot = document.createElement('div');
+    slot.id = 'telegram-widget-slot';
+    slot.style.cssText = 'display:flex;justify-content:center;margin:10px 0;min-height:46px;';
+    block.appendChild(slot);
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://telegram.org/js/telegram-widget.js?22';
+    script.setAttribute('data-telegram-login', telegramConfig.botUsername);
+    script.setAttribute('data-size', 'large');
+    script.setAttribute('data-radius', '8');
+    script.setAttribute('data-userpic', 'false');
+    script.setAttribute('data-request-access', 'write');
+    script.setAttribute('data-onauth', 'onTelegramAuth(user)');
+    slot.appendChild(script);
+    tgLog('виджет Telegram поставлен на страницу, бот ' + telegramConfig.botUsername);
+    return true;
+  }
+
   function startTelegramLogin() {
     const errorEl = document.getElementById('signin-error');
     if (errorEl) errorEl.textContent = '';
-    // Telegram пускает только на адрес из /setdomain. В приложении страница
-    // может жить на local-адресе — тогда вход молча не сработает.
-    if (!/^https?:$/.test(window.location.protocol)) {
-      if (errorEl) errorEl.textContent = 'Вход через Telegram работает только на сайте Codify. Открой сайт в браузере и попробуй там. Или войди по email и паролю.';
+    // Виджет требует https и домен из /setdomain.
+    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+      if (errorEl) errorEl.textContent = 'Вход через Telegram работает только на сайте Codify по https. Открой сайт в браузере. Или войди по email и паролю.';
       return;
     }
-    if (telegramButton) telegramButton.disabled = true;
-    getTelegramBotId()
-      .then((botId) => {
-        if (!botId) throw new Error('нет bot_id');
-        const url = new URL('https://oauth.telegram.org/auth');
-        url.searchParams.set('bot_id', botId);
-        url.searchParams.set('origin', window.location.origin);
-        url.searchParams.set('return_to', window.location.origin + window.location.pathname);
-        url.searchParams.set('request_access', 'write');
-        url.searchParams.set('embed', '0');
-        // Telegram открываем в отдельном окне с тем же именем, что в TG_POPUP_NAME:
-        // по этому имени страница понимает, что вернулась именно в это окно.
-        tgLog('открываю окно, bot_id = ' + botId);
-        const popup = window.open(
-          url.toString(),
-          TG_POPUP_NAME,
-          'popup=yes,width=520,height=700'
-        );
-        if (popup) {
-          popup.focus();
-          // Пока окно открыто, следим за его адресом. Telegram дописывает данные
-          // входа в конец адреса (#tgAuthResult=...) и может вернуть окно на
-          // любую страницу нашего сайта. Заодно проверяем копию в localStorage.
-          let lastSeen = '';
-          const watcher = setInterval(async () => {
-            await takeStoredTelegramResult();
-            if (popup.closed) {
-              clearInterval(watcher);
-              if (telegramButton) telegramButton.disabled = false;
-              tgLog('окно входа закрылось');
-              setTimeout(async () => {
-                const { data } = await supabase.auth.getSession();
-                const session = data && data.session;
-                if (session && session.user) {
-                  if (!currentUser) {
-                    tgLog('сессия есть — обновляю страницу');
-                    window.location.reload();
-                  } else {
-                    tgLog('сессия уже применена');
-                  }
-                } else {
-                  tgLog('сессии нет — вход не состоялся');
-                  const errorEl = document.getElementById('signin-error');
-                  if (errorEl) {
-                    errorEl.textContent = 'Окно Telegram закрылось, но данных входа не прислало. Попробуй ещё раз или войди по email и паролю.';
-                  }
-                  dumpTelegramLog();
-                }
-              }, 1000);
-              return;
-            }
-            let href = '';
-            try {
-              href = popup.location.href;
-            } catch (error) {
-              // окно ещё на стороне Telegram: адрес читать нельзя, так и надо
-              return;
-            }
-            if (!href || href === lastSeen || href.indexOf('about:') === 0) return;
-            lastSeen = href;
-            tgLog('окно вернулось на ' + href.split('#')[0]);
-            const tgResult = parseTelegramResult(href);
-            if (!tgResult) return;
-            const claimKey = String(tgResult.id) + ':' + String(tgResult.auth_date || '');
-            let claim = null;
-            try { claim = localStorage.getItem(TG_CLAIM_KEY); } catch (error) {}
-            if (claim === claimKey) {
-              // вход уже делает само окно
-              clearInterval(watcher);
-              tgLog('данные входа уже обрабатывает окно');
-              return;
-            }
-            clearInterval(watcher);
-            try { popup.close(); } catch (error) {}
-            if (telegramButton) telegramButton.disabled = false;
-            showAuthModal('signin');
-            completeTelegramLogin(tgResult);
-          }, 700);
-          setTimeout(() => clearInterval(watcher), 300000);
-          // если окно закрыли вручную — вернём кнопку, когда Codify снова в фокусе
-          window.addEventListener('focus', () => {
-            setTimeout(() => { if (telegramButton) telegramButton.disabled = false; }, 1200);
-          }, { once: true });
-          return;
-        }
-        // окно заблокировано браузером — входим в текущей вкладке
-        window.location.replace(url.toString());
-      })
-      .catch((error) => {
-        if (telegramButton) telegramButton.disabled = false;
-        if (errorEl) errorEl.textContent = 'Вход через Telegram не сработал: ' + (error.message || 'нет связи с сервером') + ' Можно войти по email и паролю.';
-      });
+    if (!mountTelegramWidget()) return;
+    if (telegramButton) telegramButton.hidden = true;
+    const hint = telegramBlock && telegramBlock.querySelector('.tg-hint');
+    if (hint) {
+      hint.textContent = 'Нажми синюю кнопку Telegram ниже. Откроется окно Telegram — подтверди вход, и вернёшься на Codify.';
+    }
   }
 
   telegramButton?.addEventListener('click', startTelegramLogin);
