@@ -594,6 +594,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                   }
                 } else {
                   tgLog('сессии нет — вход не состоялся');
+                  const errorEl = document.getElementById('signin-error');
+                  if (errorEl) {
+                    errorEl.textContent = 'Окно Telegram закрылось, но данных входа не прислало. Попробуй ещё раз или войди по email и паролю.';
+                  }
                   dumpTelegramLog();
                 }
               }, 1000);
@@ -644,18 +648,58 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   telegramButton?.addEventListener('click', startTelegramLogin);
 
-  // Окно Telegram после входа присылает данные сюда.
+  // Данные Telegram приходят в разной обёртке: строкой, полем result,
+  // готовым объектом. Достаём их из любого вида.
+  function telegramUserFromMessage(data) {
+    if (!data) return null;
+    if (typeof data === 'string') {
+      const fromLink = parseTelegramResult('?tgAuthResult=' + data);
+      if (fromLink) return fromLink;
+      try {
+        const parsed = JSON.parse(data);
+        return parsed && parsed.id ? parsed : null;
+      } catch (error) {
+        return null;
+      }
+    }
+    if (typeof data === 'object') {
+      const keys = ['tgAuthResult', 'result', 'payload', 'data', 'user'];
+      for (const key of keys) {
+        const value = data[key];
+        if (!value) continue;
+        if (typeof value === 'object' && value.id) return value;
+        if (typeof value === 'string') {
+          const one = telegramUserFromMessage(value);
+          if (one) return one;
+        }
+      }
+      if (data.id) return data;
+    }
+    return null;
+  }
+
+  // Окно Telegram шлёт данные сюда и закрывается. Origin у сообщения чужой
+  // (oauth.telegram.org), но подпись всё равно проверяется на сервере.
   window.addEventListener('message', (event) => {
-    if (event.origin !== window.location.origin) return;
-    const payload = event.data;
-    if (!payload || payload.type !== 'codify-tg-auth' || !payload.user) return;
-    tgLog('окно прислало данные входа, id', String(payload.user.id));
+    if (event.source === window) return;
+    let preview = '';
+    try {
+      preview = typeof event.data === 'string'
+        ? event.data.slice(0, 120)
+        : JSON.stringify(event.data).slice(0, 200);
+    } catch (error) {
+      preview = 'не смог показать';
+    }
+    tgLog('сообщение из окна, origin = ' + event.origin + ', данные: ' + preview);
+    const tgUser = telegramUserFromMessage(event.data);
+    if (!tgUser) return;
+    tgLog('из сообщения достал данные входа, id', String(tgUser.id));
     try { localStorage.removeItem(TG_PENDING_KEY); } catch (error) {}
     if (telegramButton) telegramButton.disabled = false;
     adoptExistingSession().then((ok) => {
       if (ok) return;
       showAuthModal('signin');
-      completeTelegramLogin(payload.user);
+      completeTelegramLogin(tgUser);
     });
   });
 
