@@ -369,11 +369,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         const reason = data.error || data.message || `ошибка ${res.status}`;
         throw new Error(`Не удалось войти через Telegram: ${reason}`);
       }
-      let { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
+      // generateLink делает токен типа magiclink, но часть версий Supabase
+      // принимает его и как email. Пробуем оба, ошибку пишем в консоль.
+      let { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
       if (error) {
-        // в части проектов токен входа принимает только тип magiclink
-        const retry = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
+        console.warn('Вход через Telegram: verifyOtp magiclink —', error.message);
+        const retry = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
         error = retry.error;
+        if (error) console.warn('Вход через Telegram: verifyOtp email —', error.message);
       }
       if (error) throw error;
       hideAuthModal();
@@ -397,6 +400,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (error) {
       console.warn('Не удалось сохранить данные входа:', error);
     }
+    console.info('Вход через Telegram: получил данные, отдаю на Codify');
     const isOurPopup = window.name === TG_POPUP_NAME;
     if (window.opener && window.opener !== window) {
       try {
@@ -489,6 +493,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         url.searchParams.set('embed', '0');
         // Telegram открываем в отдельном окне с тем же именем, что в TG_POPUP_NAME:
         // по этому имени страница понимает, что вернулась именно в это окно.
+        console.info('Вход через Telegram: открываю окно, bot_id =', botId);
         const popup = window.open(
           url.toString(),
           TG_POPUP_NAME,
@@ -496,10 +501,36 @@ document.addEventListener('DOMContentLoaded', async () => {
         );
         if (popup) {
           popup.focus();
-          // пока окно открыто, проверяем запасную копию данных входа:
-          // так вход не потеряется, даже если сообщение от окна не дошло
-          const watcher = setInterval(takeStoredTelegramResult, 1000);
-          setTimeout(() => clearInterval(watcher), 180000);
+          // Пока окно открыто, следим за его адресом. Telegram дописывает данные
+          // входа в конец адреса (#tgAuthResult=...) и может вернуть окно на
+          // любую страницу нашего сайта. Заодно проверяем копию в localStorage.
+          let lastSeen = '';
+          const watcher = setInterval(() => {
+            takeStoredTelegramResult();
+            if (popup.closed) {
+              clearInterval(watcher);
+              if (telegramButton) telegramButton.disabled = false;
+              return;
+            }
+            let href = '';
+            try {
+              href = popup.location.href;
+            } catch (error) {
+              // окно ещё на стороне Telegram: адрес читать нельзя, так и надо
+              return;
+            }
+            if (!href || href === lastSeen || href.indexOf('about:') === 0) return;
+            lastSeen = href;
+            console.info('Вход через Telegram: окно вернулось на', href.split('#')[0]);
+            const tgResult = parseTelegramResult(href);
+            if (!tgResult) return;
+            clearInterval(watcher);
+            try { popup.close(); } catch (error) {}
+            if (telegramButton) telegramButton.disabled = false;
+            showAuthModal('signin');
+            completeTelegramLogin(tgResult);
+          }, 700);
+          setTimeout(() => clearInterval(watcher), 300000);
           // если окно закрыли вручную — вернём кнопку, когда Codify снова в фокусе
           window.addEventListener('focus', () => {
             setTimeout(() => { if (telegramButton) telegramButton.disabled = false; }, 1200);
@@ -529,18 +560,33 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Telegram возвращает данные в адресе страницы: #tgAuthResult=<base64>.
-  function readTelegramHash() {
-    const hash = String(window.location.hash || '');
-    const match = hash.match(/tgAuthResult=([^&]+)/);
+  // Значение бывает base64url без выравнивания — чиним его вручную.
+  function decodeTelegramPayload(value) {
+    let text = String(value || '').trim();
+    try { text = decodeURIComponent(text); } catch (error) {}
+    text = text.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+    while (text.length % 4) text += '=';
+    const binary = atob(text);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  // Достаёт данные входа из адреса вида .../#tgAuthResult=...
+  function parseTelegramResult(address) {
+    const match = String(address || '').match(/tgAuthResult=([^&#]+)/);
     if (!match) return null;
+    let parsed = null;
     try {
-      const binary = atob(decodeURIComponent(match[1]));
-      const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
-      const parsed = JSON.parse(new TextDecoder().decode(bytes));
-      return parsed && parsed.id ? parsed : null;
-    } catch (e) {
+      parsed = decodeTelegramPayload(match[1]);
+    } catch (error) {
+      console.warn('Вход через Telegram: не смог разобрать tgAuthResult', error.message);
       return null;
     }
+    return parsed && parsed.id ? parsed : null;
+  }
+
+  function readTelegramHash() {
+    return parseTelegramResult(window.location.hash);
   }
 
   if (telegramEnabled) {
